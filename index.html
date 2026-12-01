@@ -565,7 +565,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
       </div>
       <div class="goal-row"><span>今日 <b id="spGoalNum">0</b> / <span id="spGoalMax">50</span> 个</span><span id="spPct">0%</span></div>
       <div class="bar sport"><span id="spBar"></span></div>
-      <p class="est-line" id="spEst">按组数折算：20 个深蹲 ≈ 1 分 10 秒 · 今天还没记组数</p>
+      <p class="est-line" id="spEst">按组数折算：20 个深蹲 ≈ 1 分 10 秒，5 个俯卧撑 ≈ 15 秒 · 今天还没记组数</p>
       <div class="quick" id="spQuick">
         <button data-add="10">+10</button>
         <button data-add="20">+20</button>
@@ -766,8 +766,8 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     { id: 'alipay',  icon: '💰', title: '支付宝签到',   sub: '打开支付宝，签到领积分', color: '#2f9de0' },
     { id: 'zhima',    icon: '🌱', title: '芝麻信用',     sub: '支付宝 → 芝麻信用，领一次信用任务', color: '#1c9866', tag: '信用', legacy: 'jiaoshui', legacyNeed: 3 },
     { id: 'sport',   icon: '💪', title: '运动 30 分钟', sub: '俯卧撑 / 深蹲，可以分组做', color: '#f08a3c', type: 'timer', minutes: 30, tag: '计时' },
-    { id: 'squat5',  icon: '🦵', title: '深蹲 20 次',   sub: '一组 20 个，点一下记一组', color: '#5f9e4a', type: 'count', goal: 5, unit: '组', tag: '训练', linkSport: 'squat', perSet: 20, secPerSet: 70 },
-    { id: 'push5',   icon: '🏋️', title: '俯卧撑 5 次',  sub: '一组 5 个，点一下记一组', color: '#c2653f', type: 'count', goal: 5, unit: '组', tag: '训练', linkSport: 'pushup', perSet: 5, secPerSet: 30 },
+    { id: 'squat5',  icon: '🦵', title: '深蹲 20 次',   sub: '一组 20 个 ≈ 1 分 10 秒，点一下记一组', color: '#5f9e4a', type: 'count', goal: 5, unit: '组', tag: '训练', linkSport: 'squat', perSet: 20, secPerSet: 70 },
+    { id: 'push5',   icon: '🏋️', title: '俯卧撑 5 次',  sub: '一组 5 个 ≈ 15 秒，点一下记一组', color: '#c2653f', type: 'count', goal: 5, unit: '组', tag: '训练', linkSport: 'pushup', perSet: 5, secPerSet: 15 },
     { id: 'floss',   icon: '🦷', title: '用牙线清理牙齿', sub: '每颗牙缝都过一遍，睡前做', color: '#5aa9c9', tag: '健康' },
     { id: 'water',   icon: '💧', title: '多喝水',       sub: '一天八杯，一次一杯', color: '#3aa7d8', type: 'water' },
     { id: 'egg',     icon: '🥚', title: '吃一个鸡蛋',   sub: '煮蛋、煎蛋、蒸蛋都算 · 点一下记一个', color: '#e8a33d', type: 'count', goal: 3, unit: '个', need: 1 },
@@ -1045,7 +1045,16 @@ footer .mini{font-size:11.5px;padding:6px 12px}
 
   function startTimer(id) {
     var t = taskById(id), tm = getTimer(id);
-    if (tm.left <= 0) tm.left = t.minutes * 60;
+    if (tm.left <= 0) {
+      // 运动计时器的「重新开始」也要扣掉今天已记组数折算掉的时间，
+      // 否则点一下开始就白得满额 30 分钟，和组数折算重复计。
+      var base = (id === 'sport') ? sportFreshLeft() : t.minutes * 60;
+      if (id === 'sport' && base <= 0) {
+        toast('今天按组数折算已经够 ' + t.minutes + ' 分钟了，不用再计时');
+        return;
+      }
+      tm.left = base;
+    }
     if (tm.handle) return;
     tm.handle = setInterval(function () {
       tm.left -= 1;
@@ -1079,7 +1088,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
   function resetTimer(id) {
     var t = taskById(id), tm = getTimer(id);
     if (tm.handle) { clearInterval(tm.handle); tm.handle = null; }
-    tm.left = t.minutes * 60;
+    tm.left = (id === 'sport') ? sportFreshLeft() : t.minutes * 60;
     ensureDay(TODAY).timers[id] = tm.left;
     scheduleSave('days', TODAY);
     paintClock(id);
@@ -1242,7 +1251,8 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     return e && e.sets ? e.sets.length : 0;
   }
   function setsToday(type) { return setsOn(type, TODAY); }
-  // 每组折算多少秒：深蹲一组 20 个 ≈ 一分十秒（70 秒）；俯卧撑一组 5 个 ≈ 30 秒
+  // 每组折算多少秒：深蹲一组 20 个 ≈ 一分十秒（70 秒）；俯卧撑一组 5 个 ≈ 15 秒
+  // （俯卧撑单个动作约 3 秒，和深蹲的 3.5 秒一个数量级，不再按一组 30 秒高估）
   function secPerSetOf(type) {
     var t = TASKS.filter(function (x) { return x.linkSport === type; })[0];
     return (t && t.secPerSet) || 0;
@@ -1259,13 +1269,13 @@ footer .mini{font-size:11.5px;padding:6px 12px}
   function sportEstMin(k) { return Math.round(sportEstSec(k) / 60); }
 
   // 估算用时的中文说明，今天页和运动页共用。
-  // 折算口径：20 个深蹲一组算 1 分 10 秒（70 秒），5 个俯卧撑一组算 30 秒。
+  // 折算口径：20 个深蹲一组算 1 分 10 秒（70 秒），5 个俯卧撑一组算 15 秒。
   function estText(k) {
     var kk = k || TODAY;
     var sq = setsOn('squat', kk), pu = setsOn('pushup', kk);
     var goal = (taskById('sport') && taskById('sport').minutes) || 30;
     var min = sportEstMin(kk);
-    if (!sq && !pu) return '按组数折算：20 个深蹲 ≈ 1 分 10 秒 · 今天还没记组数';
+    if (!sq && !pu) return '按组数折算：20 个深蹲 ≈ 1 分 10 秒，5 个俯卧撑 ≈ 15 秒 · 今天还没记组数';
     var parts = [];
     if (sq) parts.push('深蹲 ' + sq + ' 组');
     if (pu) parts.push('俯卧撑 ' + pu + ' 组');
@@ -1325,6 +1335,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
         });
       }
       setTrim(t.linkSport, TODAY, e.sets.length);
+      creditSport(t.linkSport, delta);
     } else if (e && e.sets) {
       var cut = Math.min(-delta, e.sets.length);
       // 撤掉的这几组留墓碑，否则云端合并时又补回来
@@ -1333,6 +1344,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
       for (var ci = 0; ci < cut; ci++) burySet(keysK[keysK.length - 1 - ci]);
       e.sets.splice(e.sets.length - cut, cut);
       setTrim(t.linkSport, TODAY, e.sets.length);
+      creditSport(t.linkSport, -cut);
       if (!e.sets.length) {
         var arr = sportEntries(t.linkSport);
         var idx = arr.indexOf(e);
@@ -1343,6 +1355,33 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     if (currentView === 'sport') renderSport();
   }
 
+  // 记一组就抵掉一段运动时间：按该动作每组的折算秒数，从运动计时器的
+  // 剩余时间里扣掉（撤销则加回来）。计时器还没启动也照扣 —— 从满额 30:00 起算，
+  // 这样「做了一组深蹲」立刻能在运动卡上看到时间变少。
+  function creditSport(type, deltaSets) {
+    if (!deltaSets) return;
+    var t = taskById('sport');
+    if (!t) return;
+    var sec = secPerSetOf(type) * deltaSets;
+    if (!sec) return;
+    var total = t.minutes * 60;
+    var tm = getTimer('sport');
+    var next = Math.max(0, Math.min(total, tm.left - sec));
+    if (next === tm.left) return;
+    tm.left = next;
+    var d = ensureDay(TODAY);
+    d.timers.sport = next;
+    scheduleSave('days', TODAY);
+    paintClock('sport');
+  }
+
+  // 运动计时器该从多少剩余时间「重新开始」：满额减去今天已记组数折算掉的。
+  function sportFreshLeft() {
+    var t = taskById('sport');
+    var total = (t && t.minutes ? t.minutes : 30) * 60;
+    return Math.max(0, total - sportEstSec(TODAY));
+  }
+
   function addSet(type, n) {
     n = Math.max(1, Math.min(999, Math.round(Number(n) || 0)));
     if (!n) return;
@@ -1350,6 +1389,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     if (!e.sets) e.sets = [];
     e.sets.push({ n: n, ts: pad(new Date().getHours()) + ':' + pad(new Date().getMinutes()), sid: newSetId() });
     setTrim(type, TODAY, e.sets.length);
+    creditSport(type, 1);
     scheduleSave('sport');
     renderSport();
     reflectSetsToCounts();
@@ -1364,6 +1404,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     var x = e.sets.pop();
     if (x) burySet(keysU[keysU.length - 1]);
     setTrim(type, TODAY, e.sets.length);
+    if (x) creditSport(type, -1);
     if (!e.sets.length) {
       var arr = sportEntries(type);
       var i = arr.indexOf(e);
