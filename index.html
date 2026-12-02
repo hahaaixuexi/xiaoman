@@ -2994,6 +2994,8 @@ footer .mini{font-size:11.5px;padding:6px 12px}
   var NO_CLOUD_KEY = 'daily-routine.nocloud';
   var GIST_FILE = 'daily-routine.json';
   var GIST_DESC = '日课数据（自动同步，勿删）';
+  // 改名前的描述，老设备只存了 token 时也要能认出同一个 Gist，别建重复的
+  var GIST_DESC_OLD = '每日打卡数据（自动同步，勿删）';
   var cloudCfg = loadCloudCfg();
   var cloudRev = '', cloudPushTimer = null, cloudPollTimer = null, cloudBusy = false;
   var cloudState = { msg: '未配置', kind: 'wait' };
@@ -3071,7 +3073,8 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     return ghFetch('/gists?per_page=100').then(function (list) {
       var hit = null;
       (list || []).forEach(function (g) {
-        if (!hit && g.description === GIST_DESC && g.files && g.files[GIST_FILE]) hit = g.id;
+        if (!hit && g.files && g.files[GIST_FILE] &&
+            (g.description === GIST_DESC || g.description === GIST_DESC_OLD)) hit = g.id;
       });
       if (hit) { cloudCfg.gist = hit; saveCloudCfg(cloudCfg); return; }
       var body = { description: GIST_DESC, public: false, files: {} };
