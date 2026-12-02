@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>日课 · 今天也要好好过</title>
+<title>小满 · 人生小满胜万全</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23f2668b'/%3E%3Cpath d='M18 33.5l9.5 9.5L46 22' fill='none' stroke='%23fff' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
 :root{
@@ -504,8 +504,8 @@ footer .mini{font-size:11.5px;padding:6px 12px}
 <div class="app">
   <header class="hero">
     <div>
-      <p class="eyebrow">日课 · RIKE</p>
-      <h1>今天也要好好过</h1>
+      <p class="eyebrow">小满 · XIAOMAN</p>
+      <h1>人生小满胜万全</h1>
       <p class="date-line">
         <span id="dateText">—</span><i class="dot"></i>
         <span id="weekdayText">—</span><i class="dot"></i>
@@ -1199,7 +1199,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
 
     var all = n === total;
     $('#banner').hidden = !all;
-    document.title = (n ? '(' + n + '/' + total + ') ' : '') + '日课 · 今天也要好好过';
+    document.title = (n ? '(' + n + '/' + total + ') ' : '') + '小满 · 人生小满胜万全';
 
     if (all && lastCount !== -1 && lastCount < total) { burst(56); toast('🎉 全部达成，今天很可以！'); }
     lastCount = n;
@@ -3072,9 +3072,9 @@ footer .mini{font-size:11.5px;padding:6px 12px}
   // 用户点过「断开云端」就记一笔，下次打开别再自动接上
   var NO_CLOUD_KEY = 'daily-routine.nocloud';
   var GIST_FILE = 'daily-routine.json';
-  var GIST_DESC = '日课数据（自动同步，勿删）';
-  // 改名前的描述，老设备只存了 token 时也要能认出同一个 Gist，别建重复的
-  var GIST_DESC_OLD = '每日打卡数据（自动同步，勿删）';
+  var GIST_DESC = '小满数据（自动同步，勿删）';
+  // 改过的历史描述都要认，老设备只存了 token 时也要能认出同一个 Gist，别建重复的
+  var GIST_DESC_OLD = ['日课数据（自动同步，勿删）', '每日打卡数据（自动同步，勿删）'];
   var cloudCfg = loadCloudCfg();
   var cloudRev = '', cloudPushTimer = null, cloudPollTimer = null, cloudBusy = false;
   var cloudState = { msg: '未配置', kind: 'wait' };
@@ -3153,7 +3153,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
       var hit = null;
       (list || []).forEach(function (g) {
         if (!hit && g.files && g.files[GIST_FILE] &&
-            (g.description === GIST_DESC || g.description === GIST_DESC_OLD)) hit = g.id;
+            (g.description === GIST_DESC || GIST_DESC_OLD.indexOf(g.description) >= 0)) hit = g.id;
       });
       if (hit) { cloudCfg.gist = hit; saveCloudCfg(cloudCfg); return; }
       var body = { description: GIST_DESC, public: false, files: {} };
@@ -3450,7 +3450,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
   }
 
   /* ---------- 发布成网页（GitHub Pages），电脑关机也能打开 ---------- */
-  var PAGES_REPO = 'rike';
+  var PAGES_REPO = 'xiaoman';
 
   function b64utf8(str) {
     var bytes = new TextEncoder().encode(str);
@@ -3483,7 +3483,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
       pagesStatus('正在创建仓库 ' + PAGES_REPO + '…', 'wait');
       return ghFetch('/user/repos', { method: 'POST', body: {
         name: PAGES_REPO,
-        description: '日课 · 每日习惯与生活记录（自动发布）',
+        description: '人生小满胜万全',
         private: false,
         auto_init: true
       }}).catch(function (e) {
@@ -3543,7 +3543,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
   }
 
   /* ---------- 云端设置弹层 ---------- */
-  var TOKEN_HELP = 'https://github.com/settings/tokens/new?scopes=gist,public_repo&description=' + encodeURIComponent('日课');
+  var TOKEN_HELP = 'https://github.com/settings/tokens/new?scopes=gist,public_repo&description=' + encodeURIComponent('小满');
 
   function modalCloud() {
     var c = cloudCfg || {};
