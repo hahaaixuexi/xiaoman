@@ -201,11 +201,14 @@ h2{margin:0;font-size:16px;font-weight:680;letter-spacing:-.012em;transition:col
   font-size:11px;font-weight:700;letter-spacing:.14em;color:var(--muted);text-transform:uppercase}
 
 .seg{display:flex;gap:3px;padding:3px;background:var(--chip);border-radius:11px;margin-bottom:14px}
-.seg-btn{flex:1;font-family:inherit;font-size:12.5px;font-weight:650;padding:7px 4px;border:0;border-radius:8px;
+.seg-btn{flex:1;font-family:inherit;font-size:12.5px;font-weight:650;padding:7px 4px;border:0;border-radius:8px;white-space:nowrap;
   background:transparent;color:var(--muted);cursor:pointer;transition:.18s}
 .seg-btn:hover{color:var(--ink)}
 .seg-btn.active{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(35,28,18,.10)}
 @media (prefers-color-scheme: dark){.seg-btn.active{box-shadow:0 1px 3px rgba(0,0,0,.5)}}
+/* 生活页有 9 个切换项，一行放不下就折行，每项按内容定宽 */
+#lifeSeg{flex-wrap:wrap}
+#lifeSeg .seg-btn{flex:1 1 auto;min-width:0}
 
 .goal-row{display:flex;align-items:baseline;justify-content:space-between;font-size:12.5px;color:var(--muted);
   font-variant-numeric:tabular-nums;margin-bottom:7px}
