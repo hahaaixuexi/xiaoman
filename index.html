@@ -619,7 +619,8 @@ footer .mini{font-size:11.5px;padding:6px 12px}
       <button class="seg-btn" data-life="ear">👂 采耳</button>
       <button class="seg-btn" data-life="brow">🪒 修眉</button>
       <button class="seg-btn" data-life="teeth">🦷 洗牙</button>
-      <button class="seg-btn" data-life="linen">🧺 毛巾牙刷</button>
+      <button class="seg-btn" data-life="linen">🧺 毛巾</button>
+      <button class="seg-btn" data-life="brush">🪥 牙刷</button>
     </div>
     <div class="panel" id="lifeShower">
       <div class="panel-head"><b>洗澡记录</b><span class="hint" id="showerHint">—</span></div>
@@ -667,10 +668,16 @@ footer .mini{font-size:11.5px;padding:6px 12px}
       <div id="teethHistory" class="row-list"></div>
     </div>
     <div class="panel" id="lifeLinen" hidden>
-      <div class="panel-head"><b>🧺 毛巾牙刷</b><span class="hint" id="linenHint">用满一个周期就换新，点一下记下今天</span></div>
+      <div class="panel-head"><b>🧺 毛巾</b><span class="hint" id="linenHint">用满一个周期就换新，点一下记下今天</span></div>
       <div id="linenList"></div>
       <div class="sec-title" style="margin-top:16px"><span>最近记录</span></div>
       <div id="linenHistory" class="row-list"></div>
+    </div>
+    <div class="panel" id="lifeBrush" hidden>
+      <div class="panel-head"><b>🪥 牙刷</b><span class="hint" id="brushHint">点一下记下今天换新，再点取消</span></div>
+      <div id="brushList"></div>
+      <div class="sec-title" style="margin-top:16px"><span>最近记录</span></div>
+      <div id="brushHistory" class="row-list"></div>
     </div>
   </section>
 
@@ -2249,11 +2256,14 @@ footer .mini{font-size:11.5px;padding:6px 12px}
   /* ---------- 毛巾 / 牙刷 ---------- */
   // 这三种都是「用旧了换新」的东西，记录的是更换日期。
   // 周期按常见建议：洗澡毛巾、擦脚毛巾各三个月，牙刷刷毛三个月换一次。
-  var LINEN_TYPES = [
+  var TOWEL_TYPES = [
     { id: 'bath',  icon: '🛁', title: '洗澡毛巾', interval: 90, tip: '三个月换一条，用久了不容易干' },
-    { id: 'foot',  icon: '🦶', title: '擦脚毛巾', interval: 90, tip: '三个月换一条，脚上菌多，别和洗澡巾混用' },
-    { id: 'brush', icon: '🪥', title: '牙刷',     interval: 90, tip: '三个月换一支，刷毛炸开就提前换' }
+    { id: 'foot',  icon: '🦶', title: '擦脚毛巾', interval: 90, tip: '三个月换一条，脚上菌多，别和洗澡巾混用' }
   ];
+  // 牙刷在界面上是单独一栏，数据仍放在 life.linen 下，
+  // 这样合并、墓碑、旧数据都不用改。
+  var BRUSH_TYPE = { id: 'brush', icon: '🪥', title: '牙刷', interval: 90, tip: '三个月换一支，刷毛炸开就提前换' };
+  var LINEN_TYPES = TOWEL_TYPES.concat([BRUSH_TYPE]);
 
   function linenArr(id) {
     if (!db.life.linen || typeof db.life.linen !== 'object') db.life.linen = {};
@@ -2268,11 +2278,11 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     if (i >= 0) { arr.splice(i, 1); bury('linen' + id, TODAY); toast('已取消今天的' + t.title + '记录'); }
     else { arr.push(TODAY); unbury('linen' + id, TODAY); toast(t.icon + ' 已记下今天换' + t.title); }
     scheduleSave('life');
-    renderLinen();
+    if (id === 'brush') renderBrush(); else renderLinen();
   }
 
   function renderLinen() {
-    $('#linenList').innerHTML = LINEN_TYPES.map(function (t) {
+    $('#linenList').innerHTML = TOWEL_TYPES.map(function (t) {
       var arr = dropBuried(linenArr(t.id).slice(), 'linen' + t.id);
       var s = bedStatus(lifeLast(arr), t.interval);
       var on = arr.indexOf(TODAY) >= 0;
@@ -2286,7 +2296,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     }).join('');
 
     var all = [];
-    LINEN_TYPES.forEach(function (t) {
+    TOWEL_TYPES.forEach(function (t) {
       dropBuried(linenArr(t.id).slice(), 'linen' + t.id).forEach(function (d) { all.push({ d: d, t: t }); });
     });
     all.sort(function (a, b) { return a.d < b.d ? 1 : -1; });
@@ -2300,6 +2310,36 @@ footer .mini{font-size:11.5px;padding:6px 12px}
       return '<div class="task-row">' +
         '<span class="ti">' + x.t.icon + '</span>' +
         '<span class="tn">' + x.t.title + '</span>' +
+        '<span class="tv">' + dt.getFullYear() + '-' + pad(dt.getMonth() + 1) + '-' + pad(dt.getDate()) +
+          ' · ' + (n === 0 ? '今天' : n + ' 天前') + '</span>' +
+      '</div>';
+    }).join('');
+  }
+
+  function renderBrush() {
+    var t = BRUSH_TYPE;
+    var arr = dropBuried(linenArr(t.id).slice(), 'linen' + t.id);
+    var s = bedStatus(lifeLast(arr), t.interval);
+    var on = arr.indexOf(TODAY) >= 0;
+    $('#brushList').innerHTML = '<div class="life-row">' +
+      '<div class="lr-t"><b>' + t.icon + ' ' + t.title + '</b><span>' + t.tip +
+        (s.due ? ' · 建议 ' + s.due : '') + ' · 累计 ' + arr.length + ' 次</span></div>' +
+      '<span class="bb ' + s.cls + '">' + s.text + '</span>' +
+      '<button class="mini' + (on ? ' primary' : '') + '" data-linen="' + t.id + '">' +
+        (on ? '今天换过' : '今天换') + '</button>' +
+    '</div>';
+
+    var list = arr.slice().sort(function (a, b) { return a < b ? 1 : -1; });
+    if (!list.length) {
+      $('#brushHistory').innerHTML = '<div class="empty">还没有记录<br>点上面的按钮记下第一次更换</div>';
+      return;
+    }
+    $('#brushHistory').innerHTML = list.slice(0, 10).map(function (d) {
+      var dt = parseKey(d);
+      var n = daysBetween(d, TODAY);
+      return '<div class="task-row">' +
+        '<span class="ti">' + t.icon + '</span>' +
+        '<span class="tn">' + t.title + '</span>' +
         '<span class="tv">' + dt.getFullYear() + '-' + pad(dt.getMonth() + 1) + '-' + pad(dt.getDate()) +
           ' · ' + (n === 0 ? '今天' : n + ' 天前') + '</span>' +
       '</div>';
@@ -2347,7 +2387,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     document.querySelectorAll('#lifeSeg .seg-btn').forEach(function (b) {
       b.classList.toggle('active', b.dataset.life === lifeView);
     });
-    ['shower', 'hair', 'haircut', 'bedding', 'nails', 'ear', 'brow', 'teeth', 'linen'].forEach(function (k) {
+    ['shower', 'hair', 'haircut', 'bedding', 'nails', 'ear', 'brow', 'teeth', 'linen', 'brush'].forEach(function (k) {
       var el = $('#life' + k.charAt(0).toUpperCase() + k.slice(1));
       if (el) el.hidden = (k !== lifeView);
     });
@@ -2359,6 +2399,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     if (lifeView === 'brow') renderBrow();
     if (lifeView === 'teeth') renderTeeth();
     if (lifeView === 'linen') renderLinen();
+    if (lifeView === 'brush') renderBrush();
   }
 
   /* ================= 记录 ================= */
@@ -2622,6 +2663,8 @@ footer .mini{font-size:11.5px;padding:6px 12px}
         addTeeth();
       } else if (lifeView === 'linen') {
         addLinen('bath');
+      } else if (lifeView === 'brush') {
+        addLinen('brush');
       } else if (lifeView === 'ear') {
         addEar();
       } else if (lifeView === 'nails') {
