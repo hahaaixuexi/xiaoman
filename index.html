@@ -626,6 +626,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
       <button class="seg-btn" data-life="linen">🧺 毛巾</button>
       <button class="seg-btn" data-life="brush">🪥 牙刷</button>
       <button class="seg-btn" data-life="laptop">💻 笔记本</button>
+      <button class="seg-btn" data-life="mouse">🖱️ 鼠标</button>
     </div>
     <div class="panel" id="lifeShower">
       <div class="panel-head"><b>洗澡记录</b><span class="hint" id="showerHint">—</span></div>
@@ -691,6 +692,12 @@ footer .mini{font-size:11.5px;padding:6px 12px}
       </div>
       <div class="sec-title" style="margin-top:16px"><span>最近记录</span></div>
       <div id="lapHistory" class="row-list"></div>
+    </div>
+    <div class="panel" id="lifeMouse" hidden>
+      <div class="panel-head"><b>🖱️ 鼠标电池</b><span class="hint" id="mouseHint">充电 / 换电池，点一下记今天</span></div>
+      <div id="mouseList"></div>
+      <div class="sec-title" style="margin-top:16px"><span>最近记录</span></div>
+      <div id="mouseHistory" class="row-list"></div>
     </div>
     <div class="panel" id="lifeBrush" hidden>
       <div class="panel-head"><b>🪥 牙刷</b><span class="hint" id="brushHint">点一下记下今天换新，再点取消</span></div>
@@ -860,6 +867,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     if (!Array.isArray(o.life.teeth)) o.life.teeth = [];
     if (!Array.isArray(o.life.perm)) o.life.perm = [];
     if (!Array.isArray(o.life.laptop)) o.life.laptop = [];
+    if (!Array.isArray(o.life.mouse)) o.life.mouse = [];
     if (!o.life.linen || typeof o.life.linen !== 'object') o.life.linen = {};
     ["bath", "foot", "brush"].forEach(function (k) {
       if (!Array.isArray(o.life.linen[k])) o.life.linen[k] = [];
@@ -2440,6 +2448,65 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     }).join('');
   }
 
+  // 鼠标电池：无线鼠标没电就充，一般两三周补一次，按 21 天提醒。
+  var MOUSE_INTERVAL = 21;
+
+  function mouseArr() {
+    if (!Array.isArray(db.life.mouse)) db.life.mouse = [];
+    return db.life.mouse;
+  }
+
+  function addMouse() {
+    var arr = mouseArr();
+    var i = arr.indexOf(TODAY);
+    if (i >= 0) { arr.splice(i, 1); bury('mouse', TODAY); toast('已取消今天的充电记录'); }
+    else { arr.push(TODAY); unbury('mouse', TODAY); toast('🖱️ 已记下今天给鼠标充电'); }
+    arr.sort();
+    scheduleSave('life');
+    renderMouse();
+  }
+
+  function delMouseDate(d) {
+    var arr = mouseArr();
+    var i = arr.indexOf(d);
+    if (i >= 0) {
+      arr.splice(i, 1); bury('mouse', d);
+      scheduleSave('life'); renderMouse();
+      toast('已删除 ' + d + ' 的记录');
+    }
+  }
+
+  function renderMouse() {
+    if (!$('#mouseList')) return;
+    var arr = dropBuried(mouseArr().slice(), 'mouse');
+    var s = bedStatus(lifeLast(arr), MOUSE_INTERVAL);
+    var on = arr.indexOf(TODAY) >= 0;
+    $('#mouseList').innerHTML = '<div class="life-row">' +
+      '<div class="lr-t"><b>🖱️ 鼠标电池 · 充电 / 换电</b><span>无线鼠标没电就充，一般两三周补一次' +
+        (s.due ? ' · 建议 ' + s.due + ' 再充' : '') + ' · 累计 ' + arr.length + ' 次</span></div>' +
+      '<span class="bb ' + s.cls + '">' + s.text + '</span>' +
+      '<button class="mini' + (on ? ' primary' : '') + '" data-mouse="1">' +
+        (on ? '今天充过' : '今天充') + '</button>' +
+    '</div>';
+
+    var all = arr.slice().sort(function (a, b) { return a < b ? 1 : -1; });
+    if (!all.length) {
+      $('#mouseHistory').innerHTML = '<div class="empty">还没有记录<br>点「今天充」记下第一次</div>';
+      return;
+    }
+    $('#mouseHistory').innerHTML = all.slice(0, 10).map(function (d) {
+      var dt = parseKey(d);
+      var n = daysBetween(d, TODAY);
+      return '<div class="task-row">' +
+        '<span class="ti">🖱️</span>' +
+        '<span class="tn">充电 / 换电</span>' +
+        '<span class="tv">' + dt.getFullYear() + '-' + pad(dt.getMonth() + 1) + '-' + pad(dt.getDate()) +
+          ' · ' + (n === 0 ? '今天' : n === 1 ? '昨天' : n + ' 天前') + '</span>' +
+        '<button class="mini" data-mousedel="' + d + '">删</button>' +
+      '</div>';
+    }).join('');
+  }
+
   function renderPerm() {
     if (!$('#permList')) return;
     var arr = dropBuried(permArr().slice(), 'perm');
@@ -2513,7 +2580,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     document.querySelectorAll('#lifeSeg .seg-btn').forEach(function (b) {
       b.classList.toggle('active', b.dataset.life === lifeView);
     });
-    ['shower', 'hair', 'haircut', 'bedding', 'nails', 'ear', 'brow', 'teeth', 'linen', 'brush', 'laptop'].forEach(function (k) {
+    ['shower', 'hair', 'haircut', 'bedding', 'nails', 'ear', 'brow', 'teeth', 'linen', 'brush', 'laptop', 'mouse'].forEach(function (k) {
       var el = $('#life' + k.charAt(0).toUpperCase() + k.slice(1));
       if (el) el.hidden = (k !== lifeView);
     });
@@ -2527,6 +2594,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     if (lifeView === 'laptop') { renderLaptop(); if (!$('#lapDate').value) $('#lapDate').value = TODAY; }
     if (lifeView === 'linen') renderLinen();
     if (lifeView === 'brush') renderBrush();
+    if (lifeView === 'mouse') renderMouse();
   }
 
   /* ================= 记录 ================= */
@@ -2794,6 +2862,8 @@ footer .mini{font-size:11.5px;padding:6px 12px}
         addLinen('bath');
       } else if (lifeView === 'brush') {
         addLinen('brush');
+      } else if (lifeView === 'mouse') {
+        addMouse();
       } else if (lifeView === 'ear') {
         addEar();
       } else if (lifeView === 'nails') {
@@ -3018,6 +3088,10 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     if (pm) addPerm();
     var lp = e.target.closest('[data-lap]');
     if (lp) addLaptopDate(lp.dataset.lap);
+    var ms = e.target.closest('[data-mouse]');
+    if (ms) addMouse();
+    var msd = e.target.closest('[data-mousedel]');
+    if (msd) delMouseDate(msd.dataset.mousedel);
     var lpd = e.target.closest('[data-lapdel]');
     if (lpd) delLaptopDate(lpd.dataset.lapdel);
     var ln = e.target.closest('[data-linen]');
@@ -3482,6 +3556,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     added += unionInto(target.life.teeth, extra.life.teeth, function (x) { return String(x); });
     added += unionInto(target.life.perm, extra.life.perm, function (x) { return String(x); });
     added += unionInto(target.life.laptop, extra.life.laptop, function (x) { return String(x); });
+    added += unionInto(target.life.mouse, extra.life.mouse, function (x) { return String(x); });
     LINEN_TYPES.forEach(function (t) {
       added += unionInto(target.life.linen[t.id], extra.life.linen[t.id], function (x) { return String(x); });
     });
@@ -3496,6 +3571,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     dropBuried(target.life.teeth, 'teeth');
     dropBuried(target.life.perm, 'perm');
     dropBuried(target.life.laptop, 'laptop');
+    dropBuried(target.life.mouse, 'mouse');
     LINEN_TYPES.forEach(function (t) {
       dropBuried(target.life.linen[t.id], 'linen' + t.id);
     });
