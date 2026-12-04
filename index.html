@@ -2448,8 +2448,8 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     }).join('');
   }
 
-  // 鼠标电池：无线鼠标没电就充，一般两三周补一次，按 21 天提醒。
-  var MOUSE_INTERVAL = 21;
+  // 鼠标电池：充电式鼠标电量见底就充，一般两个半月补一次，按 75 天提醒。
+  var MOUSE_INTERVAL = 75;
 
   function mouseArr() {
     if (!Array.isArray(db.life.mouse)) db.life.mouse = [];
@@ -2482,7 +2482,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     var s = bedStatus(lifeLast(arr), MOUSE_INTERVAL);
     var on = arr.indexOf(TODAY) >= 0;
     $('#mouseList').innerHTML = '<div class="life-row">' +
-      '<div class="lr-t"><b>🖱️ 鼠标电池 · 充电 / 换电</b><span>无线鼠标没电就充，一般两三周补一次' +
+      '<div class="lr-t"><b>🖱️ 鼠标电池 · 充电 / 换电</b><span>充电式鼠标电量见底就充，一般两个半月补一次' +
         (s.due ? ' · 建议 ' + s.due + ' 再充' : '') + ' · 累计 ' + arr.length + ' 次</span></div>' +
       '<span class="bb ' + s.cls + '">' + s.text + '</span>' +
       '<button class="mini' + (on ? ' primary' : '') + '" data-mouse="1">' +
