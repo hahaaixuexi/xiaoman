@@ -206,9 +206,9 @@ h2{margin:0;font-size:16px;font-weight:680;letter-spacing:-.012em;transition:col
 .seg-btn:hover{color:var(--ink)}
 .seg-btn.active{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(35,28,18,.10)}
 @media (prefers-color-scheme: dark){.seg-btn.active{box-shadow:0 1px 3px rgba(0,0,0,.5)}}
-/* 生活页有 9 个切换项，一行放不下就折行，每项按内容定宽 */
+/* 生活页切换项多，一行放不下就折行，每项按内容定宽（别被拉伸成一整行） */
 #lifeSeg{flex-wrap:wrap}
-#lifeSeg .seg-btn{flex:1 1 auto;min-width:0}
+#lifeSeg .seg-btn{flex:0 0 auto;padding:7px 11px}
 
 .goal-row{display:flex;align-items:baseline;justify-content:space-between;font-size:12.5px;color:var(--muted);
   font-variant-numeric:tabular-nums;margin-bottom:7px}
@@ -489,7 +489,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
   .life-row .lr-t{flex:1 1 100%}
   .life-row .bb{margin-left:auto}
   .seg{flex-wrap:wrap;gap:4px}
-  /* 生活页有 7 个切换项，行尾那一个不要被拉成整行宽 */
+  /* 手机上生活页切换项固定三列，行尾不要被拉成整行宽 */
   #lifeSeg .seg-btn{flex:0 0 calc(33.333% - 3px)}
   .seg-btn{flex:1 1 30%;min-width:0;font-size:11.5px;line-height:1.25;
     padding:8px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
