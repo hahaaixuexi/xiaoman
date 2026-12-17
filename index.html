@@ -1125,7 +1125,6 @@ footer .mini{font-size:11.5px;padding:6px 12px}
         scheduleSave('days', TODAY);
         renderToday();
         toast('⏱️ ' + t.title + ' 完成，打卡成功！');
-        burst(16);
         return;
       }
       if (tm.left % 10 === 0) { ensureDay(TODAY).timers[id] = tm.left; scheduleSave('days', TODAY); }
@@ -1200,6 +1199,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
   listEl.innerHTML = dayTasks(TODAY).map(cardHTML).join('');
 
   var lastCount = -1;
+  var prevDone = null;
 
   function renderToday() {
     var d = dayOf(TODAY);
@@ -1208,10 +1208,12 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     var tEl = document.getElementById('totalOf');
     if (tEl) tEl.textContent = '/' + total;
 
+    var nowDone = {};
     list.forEach(function (t) {
+      var done = isDoneIn(d, t, TODAY);
+      nowDone[t.id] = done;
       var card = document.querySelector('.card[data-id="' + t.id + '"]');
       if (!card) return;
-      var done = isDoneIn(d, t, TODAY);
       card.classList.toggle('done', done);
       var chk = card.querySelector('.check');
       if (chk) chk.setAttribute('aria-pressed', done ? 'true' : 'false');
@@ -1245,7 +1247,14 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     $('#banner').hidden = !all;
     document.title = (n ? '(' + n + '/' + total + ') ' : '') + '小满 · 人生小满胜万全';
 
+    var newly = 0;
+    if (prevDone) {
+      list.forEach(function (t) { if (nowDone[t.id] && !prevDone[t.id]) newly++; });
+    }
+    prevDone = nowDone;
+
     if (all && lastCount !== -1 && lastCount < total) { burst(56); toast('🎉 全部达成，今天很可以！'); }
+    else if (newly > 0) { burst(24); }
     lastCount = n;
     renderWeek();
   }
@@ -1370,7 +1379,6 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     if (on && autoSportWas === false) {
       renderToday();
       toast('💪 净运动已够 ' + (t.minutes || 30) + ' 分钟，运动任务自动完成');
-      burst(16);
     }
     autoSportWas = on;
     renderToday();
@@ -2909,7 +2917,6 @@ footer .mini{font-size:11.5px;padding:6px 12px}
       scheduleSave('days', TODAY);
       renderToday();
       toast('💧 第 ' + d.water + ' 杯，继续加油');
-      if (d.water === WATER_GOAL) burst(18);
       return;
     }
     if (currentView === 'sport') { modalSport(); return; }
@@ -2998,7 +3005,6 @@ footer .mini{font-size:11.5px;padding:6px 12px}
       if (t.linkSport) syncSetsToSport(t, counts[id] - setsToday(t.linkSport));
       var needN = t.need || t.goal;
       if (before < needN && counts[id] >= needN) {
-        burst(24);
         toast(t.icon + ' ' + t.title + ' 完成，记了 ' + counts[id] + ' ' + (t.unit || '个') + '！');
       }
       scheduleSave('days', TODAY);
@@ -3233,6 +3239,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
       paintClock(id);
     });
     lastCount = -1;
+    prevDone = null;
     autoSportWas = null;
     scheduleSave('days', TODAY);
     renderAll();
