@@ -231,6 +231,24 @@ h2{margin:0;font-size:16px;font-weight:680;letter-spacing:-.012em;transition:col
 .quick button:hover{border-color:var(--c-sport);color:var(--c-sport);transform:translateY(-1px)}
 .quick button:active{transform:scale(.97)}
 .quick button.ghost{color:var(--muted);font-weight:600;background:transparent}
+/* 运动演示动画：内嵌 SVG，两个关键姿势交替 */
+.sp-demo{display:flex;align-items:center;gap:14px;margin-bottom:12px;padding:10px 12px;border-radius:14px;
+  background:var(--card-2);border:1px solid var(--line)}
+.sp-demo svg{width:150px;height:112px;flex:0 0 auto;display:block}
+.sp-demo .cap{font-size:11.5px;line-height:1.7;color:var(--muted);min-width:0}
+.sp-demo .cap b{display:block;font-size:13.5px;color:var(--ink);font-weight:700;margin-bottom:3px}
+.demo-svg .ln{fill:none;stroke:var(--c-sport);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.demo-svg .hd{fill:var(--c-sport);stroke:none}
+.demo-svg .gnd{stroke:var(--line);stroke-width:2;stroke-dasharray:5 6}
+.demo-svg .wall{stroke:var(--line);stroke-width:6;stroke-linecap:round}
+.demo-svg .fa{animation:demoFlip 1.8s step-end infinite}
+.demo-svg .fb{animation:demoFlip 1.8s step-end infinite reverse;opacity:0}
+@keyframes demoFlip{0%,49.99%{opacity:1}50%,100%{opacity:0}}
+.demo-svg .flow{animation:dashflow 1.4s linear infinite}
+@keyframes dashflow{to{stroke-dashoffset:-44}}
+#spSeg{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+#spSeg::-webkit-scrollbar{display:none}
+#spSeg .seg-btn{flex:0 0 auto;padding:7px 11px}
 
 .row-list{display:flex;flex-direction:column;gap:8px}
 .task-row{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:11px;background:var(--card-2);
@@ -566,11 +584,17 @@ footer .mini{font-size:11.5px;padding:6px 12px}
       <div class="stat"><b id="spMonth">0</b><span>本月</span></div>
     </div>
     <div class="panel">
+      <div class="sp-demo" id="spDemo"></div>
       <div class="seg" id="spSeg">
         <button class="seg-btn active" data-type="pushup">俯卧撑</button>
         <button class="seg-btn" data-type="squat">深蹲</button>
+        <button class="seg-btn" data-type="wallsit">靠墙静蹲</button>
+        <button class="seg-btn" data-type="wallstand">靠墙站立</button>
+        <button class="seg-btn" data-type="run">户外跑步</button>
+        <button class="seg-btn" data-type="swim">游泳</button>
+        <button class="seg-btn" data-type="stretch">拉伸</button>
       </div>
-      <div class="goal-row"><span>今日 <b id="spGoalNum">0</b> / <span id="spGoalMax">50</span> 个</span><span id="spPct">0%</span></div>
+      <div class="goal-row"><span>今日 <b id="spGoalNum">0</b> / <span id="spGoalMax">50</span> <span id="spGoalUnit">个</span></span><span id="spPct">0%</span></div>
       <div class="bar sport"><span id="spBar"></span></div>
       <p class="est-line" id="spEst">按组数折算：20 个深蹲 ≈ 1 分 10 秒，5 个俯卧撑 ≈ 15 秒 · 今天还没记组数</p>
       <div class="quick" id="spQuick">
@@ -815,7 +839,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     { id: 'delta',   icon: '🎯', title: '三角洲每日巡查', sub: '巡查 8 个视频，点数字记进度', color: '#d96a3a', type: 'count', goal: 8, unit: '个视频', tag: '游戏' },
     { id: 'alipay',  icon: '💰', title: '支付宝签到',   sub: '打开支付宝，签到领积分', color: '#2f9de0' },
     { id: 'zhima',    icon: '🌱', title: '芝麻信用',     sub: '支付宝 → 芝麻信用，领一次信用任务', color: '#1c9866', tag: '信用', legacy: 'jiaoshui', legacyNeed: 3 },
-    { id: 'sport',   icon: '💪', title: '运动 30 分钟', sub: '俯卧撑 / 深蹲，可以分组做', color: '#f08a3c', type: 'timer', minutes: 30, tag: '计时' },
+    { id: 'sport',   icon: '💪', title: '运动 30 分钟', sub: '俯卧撑 / 深蹲 / 跑步 / 游泳 / 拉伸 / 靠墙静蹲', color: '#f08a3c', type: 'timer', minutes: 30, tag: '计时' },
     { id: 'squat5',  icon: '🦵', title: '深蹲 20 次',   sub: '一组 20 个 ≈ 1 分 10 秒，点一下记一组', color: '#5f9e4a', type: 'count', goal: 5, unit: '组', tag: '训练', linkSport: 'squat', perSet: 20, secPerSet: 70 },
     { id: 'push5',   icon: '🏋️', title: '俯卧撑 5 次',  sub: '一组 5 个 ≈ 15 秒，点一下记一组', color: '#c2653f', type: 'count', goal: 5, unit: '组', tag: '训练', linkSport: 'pushup', perSet: 5, secPerSet: 15 },
     { id: 'floss',   icon: '🦷', title: '用牙线清理牙齿', sub: '每颗牙缝都过一遍，睡前做', color: '#5aa9c9', tag: '健康' },
@@ -848,11 +872,13 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     o = (o && typeof o === 'object') ? o : {};
     if (!o.days || typeof o.days !== 'object') o.days = {};
     if (!o.sport || typeof o.sport !== 'object') o.sport = {};
-    if (!Array.isArray(o.sport.pushup)) o.sport.pushup = [];
-    if (!Array.isArray(o.sport.squat)) o.sport.squat = [];
+    SPORT_IDS.forEach(function (id) {
+      if (!Array.isArray(o.sport[id])) o.sport[id] = [];
+    });
     if (!o.sport.goal || typeof o.sport.goal !== 'object') o.sport.goal = {};
-    if (typeof o.sport.goal.pushup !== 'number') o.sport.goal.pushup = 50;
-    if (typeof o.sport.goal.squat !== 'number') o.sport.goal.squat = 50;
+    SPORT_IDS.forEach(function (id) {
+      if (typeof o.sport.goal[id] !== 'number') o.sport.goal[id] = sportKind(id).goal;
+    });
     if (!Array.isArray(o.books)) o.books = [];
     if (!Array.isArray(o.readLog)) o.readLog = [];
     if (!Array.isArray(o.movies)) o.movies = [];
@@ -1275,6 +1301,25 @@ footer .mini{font-size:11.5px;padding:6px 12px}
 
   /* ================= 运动 ================= */
   var sportType = 'pushup';
+  // 运动项目表：id / 名称 / 单位 / 默认目标 / 快捷按钮 / 弹窗选项 / 每个单位折算秒数
+  // 折算口径：俯卧撑 1 个 3 秒（5 个 15 秒）、深蹲 1 个 3.5 秒（20 个 70 秒）、
+  // 静力/拉伸按秒算、跑步/游泳按分钟算。和原来两组任务的 secPerSet 对得上。
+  var SPORT_KINDS = [
+    { id: 'pushup',    name: '俯卧撑',   unit: '个',   goal: 50,  quick: [10, 20, 30],   chips: [10, 15, 20, 25, 30, 40, 50],  perSec: 3 },
+    { id: 'squat',     name: '深蹲',     unit: '个',   goal: 50,  quick: [10, 20, 30],   chips: [10, 15, 20, 25, 30, 40, 50],  perSec: 3.5 },
+    { id: 'wallsit',   name: '靠墙静蹲', unit: '秒',   goal: 180, quick: [30, 60, 90],   chips: [30, 45, 60, 90, 120, 180, 300], perSec: 1 },
+    { id: 'wallstand', name: '靠墙站立', unit: '秒',   goal: 300, quick: [60, 120, 300], chips: [60, 120, 180, 300, 600, 900, 1200], perSec: 1 },
+    { id: 'run',       name: '户外跑步', unit: '分钟', goal: 20,  quick: [10, 20, 30],   chips: [10, 15, 20, 30, 40, 60, 90],  perSec: 60 },
+    { id: 'swim',      name: '游泳',     unit: '分钟', goal: 20,  quick: [10, 20, 30],   chips: [10, 15, 20, 30, 40, 60, 90],  perSec: 60 },
+    { id: 'stretch',   name: '拉伸',     unit: '秒',   goal: 300, quick: [30, 60, 90],   chips: [30, 60, 90, 120, 180, 300, 600], perSec: 1 }
+  ];
+  var SPORT_IDS = SPORT_KINDS.map(function (k) { return k.id; });
+  function sportKind(id) {
+    for (var i = 0; i < SPORT_KINDS.length; i++) if (SPORT_KINDS[i].id === id) return SPORT_KINDS[i];
+    return SPORT_KINDS[0];
+  }
+  function sportName(id) { return sportKind(id).name; }
+  function sportUnit(id) { return sportKind(id).unit; }
 
   function sportEntries(type) {
     var arr = db.sport[type] || (db.sport[type] = []);
@@ -1320,16 +1365,13 @@ footer .mini{font-size:11.5px;padding:6px 12px}
   function setsToday(type) { return setsOn(type, TODAY); }
   // 每组折算多少秒：深蹲一组 20 个 ≈ 一分十秒（70 秒）；俯卧撑一组 5 个 ≈ 15 秒
   // （俯卧撑单个动作约 3 秒，和深蹲的 3.5 秒一个数量级，不再按一组 30 秒高估）
-  function secPerSetOf(type) {
-    var t = TASKS.filter(function (x) { return x.linkSport === type; })[0];
-    return (t && t.secPerSet) || 0;
-  }
   function sportEstSec(k) {
     var sec = 0, kk = k || TODAY;
-    ['squat', 'pushup'].forEach(function (type) {
+    SPORT_IDS.forEach(function (type) {
       var e = sportEntry(type, kk, false);
       if (!e || !e.sets) return;
-      sec += e.sets.length * secPerSetOf(type);
+      var per = sportKind(type).perSec;
+      e.sets.forEach(function (x) { sec += (Number(x.n) || 0) * per; });
     });
     return sec;
   }
@@ -1339,18 +1381,17 @@ footer .mini{font-size:11.5px;padding:6px 12px}
   // 折算口径：20 个深蹲一组算 1 分 10 秒（70 秒），5 个俯卧撑一组算 15 秒。
   function estText(k) {
     var kk = k || TODAY;
-    var sq = setsOn('squat', kk), pu = setsOn('pushup', kk);
     var goal = (taskById('sport') && taskById('sport').minutes) || 30;
     var min = sportEstMin(kk);
-    if (!sq && !pu) return '按组数折算：20 个深蹲 ≈ 1 分 10 秒，5 个俯卧撑 ≈ 15 秒 · 今天还没记组数';
     var parts = [];
-    if (sq) parts.push('深蹲 ' + sq + ' 组');
-    if (pu) parts.push('俯卧撑 ' + pu + ' 组');
+    SPORT_IDS.forEach(function (type) {
+      var e = sportEntry(type, kk, false);
+      if (!e || !e.sets || !e.sets.length) return;
+      parts.push(sportName(type) + ' ' + sportTotal(type, kk) + ' ' + sportUnit(type));
+    });
+    if (!parts.length) return '今天还没记运动 · 20 个深蹲 ≈ 1 分 10 秒，5 个俯卧撑 ≈ 15 秒，静力/拉伸按秒算';
     var line = '净运动 ' + min + ' / ' + goal + ' 分钟（' + parts.join(' · ') + '）';
-    if (min < goal) {
-      var more = Math.ceil((goal - min) * 60 / secPerSetOf('squat'));
-      line += ' · 还差约 ' + more + ' 组深蹲';
-    }
+    if (min < goal) line += ' · 还差约 ' + (goal - min) + ' 分钟';
     return line;
   }
 
@@ -1401,7 +1442,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
         });
       }
       setTrim(t.linkSport, TODAY, e.sets.length);
-      creditSport(t.linkSport, delta);
+      creditSport(t.linkSport, delta * t.perSet);
     } else if (e && e.sets) {
       var cut = Math.min(-delta, e.sets.length);
       // 撤掉的这几组留墓碑，否则云端合并时又补回来
@@ -1410,7 +1451,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
       for (var ci = 0; ci < cut; ci++) burySet(keysK[keysK.length - 1 - ci]);
       e.sets.splice(e.sets.length - cut, cut);
       setTrim(t.linkSport, TODAY, e.sets.length);
-      creditSport(t.linkSport, -cut);
+      creditSport(t.linkSport, -cut * t.perSet);
       if (!e.sets.length) {
         var arr = sportEntries(t.linkSport);
         var idx = arr.indexOf(e);
@@ -1424,11 +1465,11 @@ footer .mini{font-size:11.5px;padding:6px 12px}
   // 记一组就抵掉一段运动时间：按该动作每组的折算秒数，从运动计时器的
   // 剩余时间里扣掉（撤销则加回来）。计时器还没启动也照扣 —— 从满额 30:00 起算，
   // 这样「做了一组深蹲」立刻能在运动卡上看到时间变少。
-  function creditSport(type, deltaSets) {
-    if (!deltaSets) return;
+  function creditSport(type, deltaN) {
+    if (!deltaN) return;
     var t = taskById('sport');
     if (!t) return;
-    var sec = secPerSetOf(type) * deltaSets;
+    var sec = sportKind(type).perSec * deltaN;
     if (!sec) return;
     var total = t.minutes * 60;
     var tm = getTimer('sport');
@@ -1455,12 +1496,12 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     if (!e.sets) e.sets = [];
     e.sets.push({ n: n, ts: pad(new Date().getHours()) + ':' + pad(new Date().getMinutes()), sid: newSetId() });
     setTrim(type, TODAY, e.sets.length);
-    creditSport(type, 1);
+    creditSport(type, n);
     scheduleSave('sport');
     renderSport();
     reflectSetsToCounts();
     maybeAutoSport();
-    toast('已记下 ' + n + ' 个' + (type === 'pushup' ? '俯卧撑' : '深蹲'));
+    toast('已记下 ' + n + ' ' + sportUnit(type) + ' ' + sportName(type));
   }
   function undoSet(type) {
     var e = sportEntry(type, TODAY, false);
@@ -1470,7 +1511,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     var x = e.sets.pop();
     if (x) burySet(keysU[keysU.length - 1]);
     setTrim(type, TODAY, e.sets.length);
-    if (x) creditSport(type, -1);
+    if (x) creditSport(type, -(Number(x.n) || 0));
     if (!e.sets.length) {
       var arr = sportEntries(type);
       var i = arr.indexOf(e);
@@ -1480,12 +1521,107 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     renderSport();
     reflectSetsToCounts();
     maybeAutoSport();
-    toast('已撤销一组 ' + (x.n || '') + ' 个');
+    toast('已撤销一组 ' + (x.n || '') + ' ' + sportUnit(type));
+  }
+
+  /* ---------- 运动演示动画：内嵌 SVG，两帧关键姿势交替（纯 CSS，无依赖） ---------- */
+  function dLn(x1, y1, x2, y2) {
+    return '<line class="ln" x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '"/>';
+  }
+  function dHd(cx, cy) { return '<circle class="hd" cx="' + cx + '" cy="' + cy + '" r="9"/>'; }
+  function dPath(pts) {
+    var s = '';
+    for (var i = 0; i < pts.length - 1; i++) s += dLn(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]);
+    return s;
+  }
+  var GND_LINE = '<line class="gnd" x1="10" y1="106" x2="150" y2="106"/>';
+  var GND_FLOW = '<line class="gnd flow" x1="10" y1="106" x2="154" y2="106"/>';
+  var WALL_LINE = '<line class="wall" x1="140" y1="8" x2="140" y2="106"/>';
+  var SPORT_DEMO = {
+    pushup: {
+      tip: '身体从头到脚一条直线，肘部贴身慢慢下沉，再推起',
+      extra: GND_LINE,
+      a: dHd(120, 50) + dPath([[110, 56], [50, 80]]) + dPath([[50, 80], [26, 96]]) +
+         dPath([[106, 62], [106, 104]]) + dPath([[98, 66], [94, 104]]),
+      b: dHd(122, 62) + dPath([[112, 68], [50, 86]]) + dPath([[50, 86], [26, 100]]) +
+         dPath([[108, 74], [108, 104]]) + dPath([[100, 78], [96, 104]])
+    },
+    squat: {
+      tip: '屈髋往后坐，膝盖别内扣，蹲到大腿接近水平再起身',
+      extra: GND_LINE,
+      a: dHd(84, 30) + dPath([[84, 40], [84, 68]]) + dPath([[84, 68], [76, 104]]) + dPath([[84, 68], [92, 104]]) +
+         dPath([[84, 48], [104, 56]]) + dPath([[84, 48], [98, 64]]),
+      b: dHd(96, 56) + dPath([[92, 64], [74, 84]]) + dPath([[74, 84], [104, 90]]) + dPath([[104, 90], [104, 104]]) +
+         dPath([[102, 90], [110, 104]]) + dPath([[90, 70], [112, 76]])
+    },
+    wallsit: {
+      tip: '背贴墙、大腿与地面平行、小腿垂直地面，保持住',
+      extra: WALL_LINE + GND_LINE,
+      a: dHd(120, 40) + dPath([[130, 50], [130, 82]]) + dPath([[130, 82], [94, 86]]) + dPath([[94, 86], [94, 104]]) +
+         dPath([[130, 82], [99, 90]]) + dPath([[99, 90], [99, 104]]) + dPath([[128, 58], [112, 70]]),
+      b: dHd(120, 42) + dPath([[130, 52], [130, 86]]) + dPath([[130, 86], [94, 90]]) + dPath([[94, 90], [94, 104]]) +
+         dPath([[130, 86], [99, 94]]) + dPath([[99, 94], [99, 104]]) + dPath([[128, 60], [112, 72]]),
+      dur: '2.4s'
+    },
+    wallstand: {
+      tip: '后脑、肩胛、臀部贴墙站直，下巴微收，自然呼吸',
+      extra: WALL_LINE + GND_LINE,
+      a: dHd(126, 30) + dPath([[128, 40], [128, 80]]) + dPath([[128, 80], [120, 104]]) + dPath([[128, 80], [136, 104]]) +
+         dPath([[128, 48], [116, 72]]) + dPath([[128, 48], [134, 70]]),
+      b: dHd(126, 32) + dPath([[128, 42], [128, 80]]) + dPath([[128, 80], [120, 104]]) + dPath([[128, 80], [136, 104]]) +
+         dPath([[128, 50], [116, 74]]) + dPath([[128, 50], [134, 72]]),
+      dur: '3s'
+    },
+    run: {
+      tip: '抬头挺胸、摆臂自然，落地轻一点；按分钟记',
+      extra: GND_FLOW,
+      a: dHd(98, 30) + dPath([[96, 40], [88, 68]]) + dPath([[88, 68], [108, 76], [112, 98]]) +
+         dPath([[88, 68], [68, 76], [60, 62]]) + dPath([[94, 48], [110, 56], [116, 42]]) + dPath([[94, 48], [76, 54], [70, 40]]),
+      b: dHd(98, 32) + dPath([[96, 42], [88, 70]]) + dPath([[88, 70], [104, 82], [100, 94]]) +
+         dPath([[88, 70], [70, 82], [62, 68]]) + dPath([[94, 50], [106, 62], [112, 48]]) + dPath([[94, 50], [78, 62], [72, 48]]),
+      dur: '0.7s'
+    },
+    swim: {
+      tip: '身体保持水平，手臂轮流划水；按分钟记',
+      extra: GND_FLOW,
+      a: dHd(120, 58) + dPath([[110, 64], [48, 70]]) + dPath([[48, 70], [24, 66]]) + dPath([[48, 70], [26, 76]]) +
+         dPath([[106, 66], [138, 44]]),
+      b: dHd(116, 60) + dPath([[106, 66], [44, 72]]) + dPath([[44, 72], [20, 68]]) + dPath([[44, 72], [22, 78]]) +
+         dPath([[104, 68], [96, 90]]),
+      dur: '1.4s'
+    },
+    stretch: {
+      tip: '颈、肩、腰、腿各拉 30 秒，体前屈时膝盖别锁死',
+      extra: GND_LINE,
+      a: dHd(84, 30) + dPath([[84, 40], [84, 68]]) + dPath([[84, 68], [75, 104]]) + dPath([[84, 68], [93, 104]]) +
+         dPath([[84, 48], [72, 72]]) + dPath([[84, 48], [96, 72]]),
+      b: dHd(110, 86) + dPath([[82, 66], [100, 82]]) + dPath([[82, 66], [76, 104]]) + dPath([[82, 66], [90, 104]]) +
+         dPath([[98, 82], [100, 102]]) + dPath([[98, 82], [106, 96]]),
+      dur: '2.8s'
+    }
+  };
+  var demoShown = '';
+  function renderSportDemo(t) {
+    var box = $('#spDemo');
+    if (!box) return;
+    if (demoShown === t && box.innerHTML) return;
+    demoShown = t;
+    var d = SPORT_DEMO[t];
+    if (!d) { box.innerHTML = ''; return; }
+    var dur = d.dur || '1.8s';
+    box.innerHTML =
+      '<svg class="demo-svg" viewBox="0 0 160 120" aria-hidden="true">' +
+        (d.extra || '') +
+        '<g class="fa" style="animation-duration:' + dur + '">' + d.a + '</g>' +
+        '<g class="fb" style="animation-duration:' + dur + '">' + d.b + '</g>' +
+      '</svg>' +
+      '<div class="cap"><b>' + esc(sportName(t)) + ' · 演示</b>' + esc(d.tip) + '</div>';
   }
 
   function renderSport() {
     var t = sportType;
-    var goal = db.sport.goal[t] || 50;
+    var kindS = sportKind(t);
+    var goal = db.sport.goal[t] || kindS.goal;
     var today = sportTotal(t, TODAY);
     var week = sportRange(t, shiftKey(TODAY, -6), TODAY);
     var monthStart = TODAY.slice(0, 8) + '01';
@@ -1496,10 +1632,11 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     $('#spMonth').textContent = month;
     $('#spGoalNum').textContent = today;
     $('#spGoalMax').textContent = goal;
+    $('#spGoalUnit').textContent = kindS.unit;
     var pct = Math.min(100, Math.round(today / goal * 100));
     $('#spPct').textContent = pct + '%';
     $('#spBar').style.width = pct + '%';
-    $('#spAll').textContent = '累计 ' + sportAll(t) + ' 个';
+    $('#spAll').textContent = '累计 ' + sportAll(t) + ' ' + kindS.unit;
     var est = $('#spEst');
     if (est) est.textContent = estText(TODAY);
 
@@ -1507,11 +1644,18 @@ footer .mini{font-size:11.5px;padding:6px 12px}
       b.classList.toggle('active', b.dataset.type === t);
     });
 
+    // 快捷按钮跟着项目走（秒 / 分钟 / 个）
+    var qk = $('#spQuick');
+    if (qk) qk.innerHTML = kindS.quick.map(function (n) {
+      return '<button data-add="' + n + '">+' + n + '</button>';
+    }).join('') + '<button class="ghost" data-add="undo">撤销</button>';
+    renderSportDemo(t);
+
     var dates = sportEntries(t).filter(function (e) { return e && e.sets && e.sets.length; })
       .map(function (e) { return e.d; }).sort().reverse().slice(0, 14);
 
     if (!dates.length) {
-      $('#spList').innerHTML = '<div class="empty">还没有记录<br>点上面 +10 / +20 记一组</div>';
+      $('#spList').innerHTML = '<div class="empty">还没有记录<br>点上面按钮记一组</div>';
     } else {
       $('#spList').innerHTML = dates.map(function (k) {
         var e = sportEntry(t, k, false);
@@ -1523,7 +1667,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
         return '<div class="task-row" style="flex-direction:column;align-items:stretch;gap:0">' +
           '<div class="sp-date"><span class="d">' + (dt.getMonth() + 1) + ' 月 ' + dt.getDate() + ' 日 · ' +
             WEEK_SHORT[dt.getDay()] + (k === TODAY ? '（今天）' : '') + '</span>' +
-            '<span class="t">共 ' + tot + ' 个 · ' + (e.sets || []).length + ' 组</span></div>' +
+            '<span class="t">共 ' + tot + ' ' + kindS.unit + ' · ' + (e.sets || []).length + ' 组</span></div>' +
           '<div class="set-chips">' + chips + '</div>' +
         '</div>';
       }).join('');
@@ -1665,7 +1809,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
   // 不补的话，撤销老组时前后端算出的键不一样，服务端那条合并路径会把组补回来。
   function backfillSport(obj) {
     if (!obj || !obj.sport) return obj;
-    ['pushup', 'squat'].forEach(function (type) {
+    SPORT_IDS.forEach(function (type) {
       var arr = obj.sport[type];
       if (!Array.isArray(arr)) return;
       arr.forEach(function (e) {
@@ -2749,7 +2893,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
       '<span class="detail-sub">' + cnt + ' / ' + total + ' 完成' + (cnt === total ? ' · 全勤 ✅' : '') + '</span>' +
     '</div>';
 
-    if (!d && !sportTotal('pushup', k) && !sportTotal('squat', k) && !readMinutes(k)) {
+    if (!d && !sportEstSec(k) && !readMinutes(k)) {
       $('#detail').innerHTML = head + '<div class="empty">这一天没有打卡记录<br>要么还没开始，要么想休息一天</div>';
       return;
     }
@@ -2778,10 +2922,14 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     }).join('');
 
     var extra = [];
-    var p = sportTotal('pushup', k), s = sportTotal('squat', k), r = readMinutes(k);
-    if (p) extra.push('俯卧撑 ' + p + ' 个');
-    if (s) extra.push('深蹲 ' + s + ' 个');
-    if (p || s) {
+    var hasSport = false, r = readMinutes(k);
+    SPORT_IDS.forEach(function (id) {
+      var n = sportTotal(id, k);
+      if (!n) return;
+      hasSport = true;
+      extra.push(sportName(id) + ' ' + n + ' ' + sportUnit(id));
+    });
+    if (hasSport) {
       var scon = sportEstMin(k);
       if (scon) extra.push('净运动约 ' + scon + ' 分钟');
     }
@@ -2830,14 +2978,14 @@ footer .mini{font-size:11.5px;padding:6px 12px}
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeModal(); });
 
   function modalSport() {
-    var label = sportType === 'pushup' ? '俯卧撑' : '深蹲';
-    openModal('记一组' + label,
+    var kd = sportKind(sportType);
+    openModal('记一组' + kd.name,
       '<div class="chip-row" id="mChips">' +
-        [10, 15, 20, 25, 30, 40, 50].map(function (n) {
-          return '<button type="button" data-n="' + n + '">' + n + ' 个</button>';
+        kd.chips.map(function (n) {
+          return '<button type="button" data-n="' + n + '">' + n + ' ' + kd.unit + '</button>';
         }).join('') +
       '</div>' +
-      '<label class="field"><span>个数</span><input id="mCount" type="number" min="1" max="999" value="20" inputmode="numeric"></label>' +
+      '<label class="field"><span>数量（' + kd.unit + '）</span><input id="mCount" type="number" min="1" max="999" value="' + kd.quick[0] + '" inputmode="numeric"></label>' +
       '<button class="btn" id="mOk">记下来</button>');
     $('#mChips').addEventListener('click', function (e) {
       var b = e.target.closest('[data-n]');
@@ -3228,7 +3376,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     db.days[TODAY] = emptyDay();
     // 运动的完成状态是按今天的组数折算出来的，只清 days 是清不掉的，
     // 今天记过的组数也得一起清，否则重置完运动还亮着。
-    ['pushup', 'squat'].forEach(function (type) {
+    SPORT_IDS.forEach(function (type) {
       var arr = db.sport[type] || [];
       db.sport[type] = arr.filter(function (e) { return !e || e.d !== TODAY; });
     });
@@ -3596,15 +3744,15 @@ footer .mini{font-size:11.5px;padding:6px 12px}
 
     // 2) 运动：按「组」合并。只按日期合并的话，刚撤销掉的组会被云端的旧数据整条带回来。
     //    撤销时埋了组墓碑，这里剔掉；同一天的其余组正常并进来。
-    ['pushup', 'squat'].forEach(function (t) {
+    SPORT_IDS.forEach(function (t) {
       added += mergeSportSets(target.sport[t], extra.sport[t]);
       dropBuriedSets(target.sport[t]);
       applyTrim(target.sport[t], t);
       target.sport[t].sort(function (a, b) { return (a.d || '') < (b.d || '') ? -1 : 1; });
     });
     mergeTrim(target.sport, extra.sport);
-    ['pushup', 'squat'].forEach(function (t) { applyTrim(target.sport[t], t); });
-    ['pushup', 'squat'].forEach(function (t) {
+    SPORT_IDS.forEach(function (t) { applyTrim(target.sport[t], t); });
+    SPORT_IDS.forEach(function (t) {
       if (extra.sport.goal[t] != null) target.sport.goal[t] = target.sport.goal[t] || extra.sport.goal[t];
     });
 
