@@ -2562,19 +2562,24 @@ footer .mini{font-size:11.5px;padding:6px 12px}
   }
 
   /* ---------- 今天页：到日子的生活小事 ---------- */
-  // 剪指甲 / 剪脚趾甲 / 换牙刷 / 采耳 / 修眉 —— 这些不占时间，
-  // 只在「到了日子（或还没记过）」时出现在今天页；点「做了」记今天一次，然后它就消失，
-  // 等下一个周期到点再出现。不计进今天页的完成数（不占时间）。
+  // 剪指甲 / 剪脚趾甲 / 换牙刷 / 采耳 / 修眉 —— 这些不占时间。
+  // 规则：要先有过一次记录（有日期），到日子后才在今天页出现；
+  // 到日子后连续提醒 3 天（当天、第 2 天、第 3 天），3 天还没做就不再显示；
+  // 点「做了」记今天一次后，当天就不显示，等下一个周期到点再出现。
+  // 不计进今天页的完成数（不占时间）。
   function lifeDueList() {
     var out = [];
     function add(key, icon, title, interval, arr, kind) {
       var list = dropBuried(arr.slice(), kind);
       var last = lifeLast(list);
-      var n = last ? daysBetween(last, TODAY) : -1;
-      if (last && n < interval) return;
+      if (!last) return;                                  // 还没记过第一次 → 不显示
+      var n = daysBetween(last, TODAY);
+      var over = n - interval;
+      if (over < 0) return;                               // 还没到日子
+      if (over > 2) return;                               // 到日子后连续 3 天没做 → 不再显示
       out.push({
         key: key, icon: icon, title: title,
-        note: last ? ('上次 ' + n + ' 天前 · 已满 ' + interval + ' 天') : ('还没记过 · ' + interval + ' 天一次')
+        note: '上次 ' + n + ' 天前 · 已满 ' + interval + ' 天 · 第 ' + (over + 1) + '/3 天'
       });
     }
     NAIL_TYPES.forEach(function (t) {
