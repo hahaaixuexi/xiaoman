@@ -846,6 +846,10 @@ footer .mini{font-size:11.5px;padding:6px 12px}
   var WATER_GOAL = 8;
   var READ_GOAL = 30;                // 分钟
   var LS_KEY = 'daily-routine.v2';
+  // 本地有还没推上云端的修改：落一个标记，下次启动别被云端旧数据直接盖掉
+  var DIRTY_KEY = 'daily-routine.dirty';
+  var hadLocalDirty = false;
+  try { hadLocalDirty = localStorage.getItem(DIRTY_KEY) === '1'; } catch (e) {}
 
   function $(s, r) { return (r || document).querySelector(s); }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -945,6 +949,13 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     if (!o.revive || typeof o.revive !== 'object') o.revive = {};
     // 云端拉回来的老数据也先补好 sid，合并时前后端键才能对上
     backfillSport(o);
+    // 阅读记录 / 理发记录补确定性 id，再按墓碑剔掉删过的
+    backfillReadLog(o);
+    backfillHaircut(o);
+    resolveTomb(o);
+    // 这里 o 可能还不是 db（云端 / 本地读回来的新数据），墓碑要显式传进去
+    dropBuried(o.readLog, 'read', o.tomb);
+    dropBuried(o.life.haircut, 'haircut', o.tomb);
     if (!o.sport.trim || typeof o.sport.trim !== 'object') o.sport.trim = {};
     o.version = 2;
     return o;
@@ -1005,8 +1016,19 @@ footer .mini{font-size:11.5px;padding:6px 12px}
   /* ---------- 持久化 ---------- */
   var pendingDay = null, pendingPart = {}, saveTimer = null;
 
+  // 脏标记同时写进 localStorage：关页面/断网时还留着，下次启动才知道本机有没推上去的修改
+  function markDirty(on) {
+    dirty = !!on;
+    try {
+      if (on) localStorage.setItem(DIRTY_KEY, '1');
+      else localStorage.removeItem(DIRTY_KEY);
+    } catch (e) {}
+  }
+
   function scheduleSave(part, date) {
-    dirty = true;
+    markDirty(true);
+    // 给这一天的记录打上修改时间，云端合并时按它比新旧
+    if (date && db && db.days && db.days[date]) db.days[date].u = Date.now();
     if (date) pendingDay = date;
     if (part) pendingPart[part] = true;
     clearTimeout(saveTimer);
@@ -1050,11 +1072,11 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     }
     if (!jobs.length) return;
     Promise.all(jobs).then(function (res) {
-      dirty = false;
+      markDirty(false);
       // 记住自己刚写完的版本号，避免下一轮轮询把自己吵醒重复拉取
       (res || []).forEach(function (j) { if (j && j.rev) adoptRev(j.rev); });
       setStatus('记录已保存到 data.json', true);
-      cloudPush();
+      // 走到这里说明云端没开（cloudOn 的分支上面已经 return 了），不用再推云端
     }).catch(function () {
       online = false;
       setStatus('保存失败 · 数据暂存在浏览器，恢复后会自动补写', false);
@@ -1788,21 +1810,34 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     min = Math.max(1, Math.min(1440, Math.round(Number(min) || 0)));
     if (!min) return;
     var cur = (db.books || []).filter(function (b) { return b.status === 'reading'; })[0];
-    db.readLog.push({ d: TODAY, min: min, bookId: cur ? cur.id : '' });
+    db.readLog.push({ id: newReadId(), d: TODAY, min: min, bookId: cur ? cur.id : '' });
     scheduleSave('readLog');
     renderBooks();
     toast('已记下 ' + min + ' 分钟阅读' + (cur ? '：' + cur.title : ''));
     if (readMinutes(TODAY) >= READ_GOAL) {
       var d = ensureDay(TODAY);
-      if (!d.done.reading) { d.done.reading = true; scheduleSave('days', TODAY); renderToday(); }
+      // readAuto 标记「这条勾是读书自动带出来的」，手动取消时才能干净地撤掉
+      if (!d.done.reading) { d.done.reading = true; d.readAuto = 1; scheduleSave('days', TODAY); renderToday(); }
     }
   }
   function undoRead() {
     for (var i = db.readLog.length - 1; i >= 0; i--) {
       if (db.readLog[i].d === TODAY) {
         var m = db.readLog[i].min;
+        if (db.readLog[i].id) bury('read', db.readLog[i].id);
         db.readLog.splice(i, 1);
         scheduleSave('readLog');
+        // 阅读时长掉回目标以下时，把自动勾上的「看书 30 分钟」一起撤掉
+        if (readMinutes(TODAY) < READ_GOAL) {
+          var d = dayOf(TODAY);
+          if (d && d.done && d.done.reading &&
+              (d.readAuto || !(d.timers && d.timers.reading === 0))) {
+            delete d.done.reading;
+            delete d.readAuto;
+            scheduleSave('days', TODAY);
+            renderToday();
+          }
+        }
         renderBooks();
         toast('已撤销 ' + m + ' 分钟');
         return;
@@ -1855,6 +1890,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     var b = db.books.filter(function (x) { return x.id === id; })[0];
     if (!b) return;
     b.status = b.status === 'want' ? 'reading' : (b.status === 'reading' ? 'done' : 'want');
+    b.u = Date.now();
     scheduleSave('books');
     renderBooks();
     toast('《' + (b.title || '') + '》→ ' + (b.status === 'done' ? '已读' : (b.status === 'reading' ? '在读' : '想读')));
@@ -1866,13 +1902,18 @@ footer .mini{font-size:11.5px;padding:6px 12px}
   // 墓碑记「最后一次删除」的时间，复活表记「最后一次重新添加」的时间。
   // 两者比时间，谁新谁生效 —— 否则刚取消又记回来，云端墓碑会把它吃掉。
   function bury(kind, id) {
+    var k = kind + ':' + id;
     if (!db.tomb || typeof db.tomb !== 'object') db.tomb = {};
-    db.tomb[kind + ':' + id] = Date.now();
+    var prevRev = (db.revive && Number(db.revive[k])) || 0;
+    db.tomb[k] = Math.max(Date.now(), prevRev + 1);
+    if (db.revive) delete db.revive[k];
   }
   function unbury(kind, id) {
+    var k = kind + ':' + id;
     if (!db.revive || typeof db.revive !== 'object') db.revive = {};
-    db.revive[kind + ':' + id] = Date.now();
-    if (db.tomb) delete db.tomb[kind + ':' + id];
+    var prevTomb = (db.tomb && Number(db.tomb[k])) || 0;
+    db.revive[k] = Math.max(Date.now(), prevTomb + 1);
+    if (db.tomb) delete db.tomb[k];
   }
   function resolveTomb(target) {
     if (!target.tomb || !target.revive) return;
@@ -1880,9 +1921,9 @@ footer .mini{font-size:11.5px;padding:6px 12px}
       if (target.tomb[k] && target.revive[k] >= target.tomb[k]) delete target.tomb[k];
     });
   }
-  function dropBuried(list, kind) {
+  function dropBuried(list, kind, tomb) {
     if (!Array.isArray(list)) return list;
-    var tomb = db.tomb || {};
+    tomb = tomb || (db && db.tomb) || {};
     for (var i = list.length - 1; i >= 0; i--) {
       var x = list[i];
       var id = (x && typeof x === 'object') ? x.id : x;
@@ -1921,6 +1962,44 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     return obj;
   }
   function backfillSetIds() { return backfillSport(db); }
+
+  /* ---------- 阅读记录 / 理发记录的确定性 id ---------- */
+  // 老记录没有 id：按「日期|分钟|书 id」凑一个稳定 id，和服务端规则完全一致，
+  // 这样撤销、墓碑、合并才能对上同一条。
+  function newReadId() {
+    return 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+  function backfillReadLog(obj) {
+    if (!obj || !Array.isArray(obj.readLog)) return obj;
+    var seen = {};
+    obj.readLog.forEach(function (r) {
+      if (!r || typeof r !== 'object' || r.id) return;
+      var base = (r.d || '') + '|' + (r.min || 0) + '|' + (r.bookId || '');
+      seen[base] = (seen[base] || 0) + 1;
+      r.id = 'lr' + base + '#' + seen[base];
+    });
+    return obj;
+  }
+  // 理发：补 d / id，并按 id 去重（同一天只留一条）
+  function backfillHaircut(obj) {
+    if (!obj || !obj.life || !Array.isArray(obj.life.haircut)) return obj;
+    var out = [];
+    obj.life.haircut.forEach(function (x) {
+      if (!x || typeof x !== 'object') return;
+      if (!x.d && x.date) x.d = x.date;
+      if (!x.id && x.d) x.id = 'hc_' + x.d;
+      out.push(x);
+    });
+    var seen = {}, list = [];
+    for (var i = out.length - 1; i >= 0; i--) {
+      var k = out[i].id || ('x' + i);
+      if (seen[k]) continue;
+      seen[k] = true;
+      list.push(out[i]);
+    }
+    obj.life.haircut = list.reverse();
+    return obj;
+  }
   function burySet(sid) {
     if (!sid) return;
     if (!db.tomb || typeof db.tomb !== 'object') db.tomb = {};
@@ -2136,6 +2215,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     } else {
       m.date = '';
     }
+    m.u = Date.now();
     scheduleSave('movies');
     renderMovies();
     toast('\u300a' + (m.title || '') + '\u300b\uff1a' + MV_STATUS[from] + ' \u2192 ' + MV_STATUS[to]);
@@ -2145,6 +2225,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     var m = mvById(id);
     if (!m) return;
     m.place = mvPlace(m) === 'cinema' ? 'home' : 'cinema';
+    m.u = Date.now();
     scheduleSave('movies');
     renderMovies();
     toast('\u300a' + (m.title || '') + '\u300b\u2192 ' + MV_PLACE[m.place]);
@@ -2158,6 +2239,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
       m.status = 'watching';
     }
     if (m.rating && mvStatus(m) === 'watching' && !m.date) m.date = TODAY;
+    m.u = Date.now();
     scheduleSave('movies');
     renderMovies();
   }
@@ -2214,7 +2296,8 @@ footer .mini{font-size:11.5px;padding:6px 12px}
         status: st,
         date: st === 'watched' ? dt : '',
         rating: 0,
-        note: ''
+        note: '',
+        u: Date.now()
       });
       scheduleSave('movies');
       closeModal();
@@ -2915,7 +2998,8 @@ footer .mini{font-size:11.5px;padding:6px 12px}
   }
 
   function renderHaircut() {
-    var list = (db.life.haircut || []).slice().sort(function (a, b) { return a.d < b.d ? 1 : -1; });
+    var list = dropBuried((db.life.haircut || []).slice(), 'haircut')
+      .sort(function (a, b) { return a.d < b.d ? 1 : -1; });
     var last = list[0];
     var gaps = [];
     var asc = list.slice().sort(function (a, b) { return a.d < b.d ? -1 : 1; });
@@ -2936,6 +3020,14 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     }
     $('#cutHint').textContent = hint;
 
+    // 今天记过就把按钮切成「已理发」，再点一下取消
+    var cutOn = list.some(function (x) { return x.d === TODAY; });
+    var btn = $('#cutToday');
+    if (btn) {
+      btn.textContent = cutOn ? '今天已理发（再点取消）' : '今天理发了';
+      btn.classList.toggle('primary', cutOn);
+    }
+
     if (!list.length) {
       $('#cutList').innerHTML = '<div class="empty">还没有理发记录<br>点下面按钮记下第一次</div>';
       renderPerm();
@@ -2948,6 +3040,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
         '<span class="tn">' + dt.getFullYear() + ' 年 ' + (dt.getMonth() + 1) + ' 月 ' + dt.getDate() + ' 日</span>' +
         '<span class="tv">' + (x.note ? esc(x.note) : '') + '</span>' +
         '<span class="st"></span>' +
+        '<button class="mini" data-cutdel="' + esc(x.id) + '">删</button>' +
       '</div>';
     }).join('');
     renderPerm();
@@ -3165,7 +3258,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     $('#mOk').addEventListener('click', function () {
       var t = ($('#mTitle').value || '').trim();
       if (!t) { toast('书名不能为空'); return; }
-      db.books.push({ id: uid(), title: t, author: ($('#mAuthor').value || '').trim(), status: 'want' });
+      db.books.push({ id: uid(), title: t, author: ($('#mAuthor').value || '').trim(), status: 'want', u: Date.now() });
       scheduleSave('books');
       closeModal();
       renderBooks();
@@ -3187,14 +3280,14 @@ footer .mini{font-size:11.5px;padding:6px 12px}
       var min = Number($('#mMin').value);
       var bid = $('#mBook') ? $('#mBook').value : '';
       min = Math.max(1, Math.min(1440, Math.round(min || 0)));
-      db.readLog.push({ d: TODAY, min: min, bookId: bid });
+      db.readLog.push({ id: newReadId(), d: TODAY, min: min, bookId: bid });
       scheduleSave('readLog');
       closeModal();
       renderBooks();
       toast('已记下 ' + min + ' 分钟阅读');
       if (readMinutes(TODAY) >= READ_GOAL) {
         var d = ensureDay(TODAY);
-        if (!d.done.reading) { d.done.reading = true; scheduleSave('days', TODAY); renderToday(); }
+        if (!d.done.reading) { d.done.reading = true; d.readAuto = 1; scheduleSave('days', TODAY); renderToday(); }
       }
     });
     setTimeout(function () { var i = $('#mMin'); if (i) i.select(); }, 340);
@@ -3329,6 +3422,8 @@ footer .mini{font-size:11.5px;padding:6px 12px}
       }
       else if (next) { d.done[t.id] = true; if (t.id === 'sport' && d.autoOff) delete d.autoOff.sport; }
       else { delete d.done[t.id]; if (t.id === 'sport') { d.autoOff = d.autoOff || {}; d.autoOff.sport = 1; } }
+      // 「看书 30 分钟」手动勾 / 取消后，这个状态就归用户管，不再是读书自动带出来的
+      if (t.id === 'reading' && d.readAuto) delete d.readAuto;
       if (t.linkSport && t.type !== 'count') syncSetsToSport(t, next ? 1 : -1);
       if (t.type === 'timer' && next) { var tm = getTimer(id); if (tm.handle) stopTimer(id); }
       scheduleSave('days', TODAY);
@@ -3455,13 +3550,33 @@ footer .mini{font-size:11.5px;padding:6px 12px}
   });
 
   function addHaircut() {
-    var exists = db.life.haircut.filter(function (x) { return x.d === TODAY; })[0];
-    if (exists) { toast('今天已经记过理发了'); return; }
-    db.life.haircut.push({ d: TODAY, note: '' });
+    var exists = dropBuried((db.life.haircut || []).slice(), 'haircut')
+      .filter(function (x) { return x && x.d === TODAY; })[0];
+    if (exists) {
+      db.life.haircut = (db.life.haircut || []).filter(function (x) { return !x || x.d !== TODAY; });
+      bury('haircut', exists.id || ('hc_' + TODAY));
+      scheduleSave('life');
+      renderHaircut();
+      toast('已取消今天的理发记录');
+      return;
+    }
+    if (!Array.isArray(db.life.haircut)) db.life.haircut = [];
+    db.life.haircut.push({ id: 'hc_' + TODAY, d: TODAY, note: '' });
+    unbury('haircut', 'hc_' + TODAY);
     scheduleSave('life');
     renderHaircut();
     toast('✂️ 记下今天的理发');
   }
+
+  function delHaircut(id) {
+    if (!id) return;
+    db.life.haircut = (db.life.haircut || []).filter(function (x) { return !x || x.id !== id; });
+    bury('haircut', id);
+    scheduleSave('life');
+    renderHaircut();
+    toast('已删除理发记录');
+  }
+
   $('#cutToday').addEventListener('click', addHaircut);
   document.addEventListener('click', function (e) {
     if (e.target.closest('#lapAdd')) addLaptopDate($('#lapDate').value);
@@ -3492,6 +3607,8 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     if (skd) delSocksDate(skd.dataset.socksdel);
     var lpd = e.target.closest('[data-lapdel]');
     if (lpd) delLaptopDate(lpd.dataset.lapdel);
+    var cutd = e.target.closest('[data-cutdel]');
+    if (cutd) delHaircut(cutd.dataset.cutdel);
     var ln = e.target.closest('[data-linen]');
     if (ln) addLinen(ln.dataset.linen);
   });
@@ -3546,8 +3663,21 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     db.days[TODAY] = emptyDay();
     // 运动的完成状态是按今天的组数折算出来的，只清 days 是清不掉的，
     // 今天记过的组数也得一起清，否则重置完运动还亮着。
+    // 云端模式下光删还不够：1.2 秒后云端合并会把旧组又带回来，
+    // 所以先给今天的每一组埋墓碑，再用 trim 把「今天几组」按 0 记一笔。
     SPORT_IDS.forEach(function (type) {
       var arr = db.sport[type] || [];
+      var hasToday = false;
+      arr.forEach(function (e) {
+        if (!e || e.d !== TODAY) return;
+        hasToday = true;
+        // 和 dropBuriedSets 一样，每条记录各自计数，墓碑键才对得上
+        var seenR = {};
+        (e.sets || []).forEach(function (s) { burySet(setKeyOf(s, seenR)); });
+      });
+      if (hasToday || (db.sport.trim && db.sport.trim[trimKeyOf(type, TODAY)])) {
+        setTrim(type, TODAY, 0);
+      }
       db.sport[type] = arr.filter(function (e) { return !e || e.d !== TODAY; });
     });
     scheduleSave('sport');
@@ -3858,9 +3988,10 @@ footer .mini{font-size:11.5px;padding:6px 12px}
         return gistWrite(JSON.stringify(db));
       }).then(function () {
         cloudBusy = false;
-        dirty = false;
+        markDirty(false);
         setStatus('已保存到云端 ☁️', true);
         cloudStatus('已保存到云端 · ' + hhmm(), 'ok');
+        mirrorToLocalServer();
       }).catch(function (e) {
         cloudBusy = false;
         setStatus('云端保存失败 · 数据暂存在本机', false);
@@ -3905,11 +4036,16 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     });
     resolveTomb(target);
 
-    // 1) 打卡日期：target 没有的补回来
-    //    同一天两边都有时不合并 —— 合并（done 取或）会让「今天取消勾选」
-    //    被云端的旧记录顶回来，取消永远同步不出去。
+    // 1) 打卡日期：target 没有的补回来；两边都有时按 .u 取较新的那份。
+    //    以前两边都有就保持不动，结果「今天取消勾选 / 重置今天」永远同步不出去。
     Object.keys(extra.days || {}).forEach(function (k) {
-      if (!target.days[k]) { target.days[k] = extra.days[k]; added++; }
+      var ed = extra.days[k], td = target.days[k];
+      if (!ed || typeof ed !== 'object') return;
+      if (!td || typeof td !== 'object') { target.days[k] = ed; added++; return; }
+      if ((ed.u || 0) > (td.u || 0)) {
+        target.days[k] = ed;
+        added++;
+      }
     });
 
     // 2) 运动：按「组」合并。只按日期合并的话，刚撤销掉的组会被云端的旧数据整条带回来。
@@ -3930,11 +4066,23 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     added += unionInto(target.books, extra.books, function (b) {
       return b && (b.id || (b.title || '') + '|' + (b.author || ''));
     });
-
-    // 4) 阅读记录：按 日期+分钟+书 id
-    added += unionInto(target.readLog, extra.readLog, function (r) {
-      return r && (r.d + '|' + r.min + '|' + (r.bookId || ''));
+    // 同一本书两边都有时，按 .u 取较新的那份（改状态 / 改作者才会同步过来）
+    target.books.forEach(function (tb) {
+      if (!tb || !tb.id) return;
+      (extra.books || []).forEach(function (eb) {
+        if (!eb || !eb.id || String(eb.id) !== String(tb.id)) return;
+        if ((eb.u || 0) > (tb.u || 0)) {
+          Object.assign(tb, eb);
+          added++;
+        }
+      });
     });
+
+    // 4) 阅读记录：按确定性 id 去重（老数据退回 日期+分钟+书 id），再按墓碑剔掉撤销过的
+    added += unionInto(target.readLog, extra.readLog, function (r) {
+      return r && (r.id || (r.d + '|' + r.min + '|' + (r.bookId || '')));
+    });
+    dropBuried(target.readLog, 'read', target.tomb);
     target.readLog.sort(function (a, b) { return (a.d || '') < (b.d || '') ? -1 : 1; });
 
     // 5) 生活：洗澡/洗头/理发/被褥/指甲
@@ -3942,8 +4090,9 @@ footer .mini{font-size:11.5px;padding:6px 12px}
       added += unionInto(target.life[k], extra.life[k], function (x) { return String(x); });
     });
     added += unionInto(target.life.haircut, extra.life.haircut, function (x) {
-      return x && (x.id || x.date);
+      return x && (x.id || x.d || x.date);
     });
+    dropBuried(target.life.haircut, 'haircut', target.tomb);
     ['sun', 'wash'].forEach(function (k) {
       added += unionInto(target.life.bedding[k], extra.life.bedding[k], function (x) { return String(x); });
     });
@@ -3979,6 +4128,17 @@ footer .mini{font-size:11.5px;padding:6px 12px}
 
     // 5.5) 电影：按 id 合并，保留本机已有的评分
     added += unionInto(target.movies, extra.movies, function (m) { return m && (m.id || m.title); });
+    // 同一部电影两边都有时，按 .u 取较新的那份（改状态 / 改评分才会同步过来）
+    target.movies.forEach(function (tm) {
+      if (!tm || !tm.id) return;
+      (extra.movies || []).forEach(function (em) {
+        if (!em || !em.id || String(em.id) !== String(tm.id)) return;
+        if ((em.u || 0) > (tm.u || 0)) {
+          Object.assign(tm, em);
+          added++;
+        }
+      });
+    });
     // 本机条目缺 place（旧数据）时用云端的补齐，否则会被当成「日常」
     target.movies.forEach(function (t) {
       if (!t || t.place != null) return;
@@ -4024,11 +4184,12 @@ footer .mini{font-size:11.5px;padding:6px 12px}
       db = remote;
       mergeLocalIntoDb();
       cloudRev = r.updated || '';
-      dirty = false;
+      markDirty(false);
       saveLocal();
       renderAll();
       setStatus('已同步云端 · 另一端的修改已更新', true);
       cloudStatus('已同步云端 · ' + hhmm(), 'ok');
+      mirrorToLocalServer();
       if (why && why !== 'silent') toast(why);
       return true;
     });
@@ -4075,19 +4236,38 @@ footer .mini{font-size:11.5px;padding:6px 12px}
       if (r.text) { try { remote = normalize(JSON.parse(r.text)); } catch (e) { remote = null; } }
       cloudRev = r.updated || '';
       if (remote && Object.keys(remote.days || {}).length) {
-        db = remote;
-        mergeLocalIntoDb();
-        saveLocal();
-        cloudStatus('云端已连接', 'ok');
-        setStatus('云端已连接 · 数据在 GitHub 私密 Gist', true);
+        if (hadLocalDirty) {
+          // 上次关页面 / 断网前本机还有没推上去的修改：先合并保住本机记录，
+          // 再把本机这份整体推一次云端；等 cloudPush 真正写完再清脏标记。
+          db = loadLocal();
+          mergeDb(db, remote);
+          hadLocalDirty = false;
+          markDirty(true);
+          saveLocal();
+          cloudStatus('云端已连接', 'ok');
+          setStatus('云端已连接 · 正在把本机修改推上去', true);
+          cloudPush(true);
+        } else {
+          db = remote;
+          mergeLocalIntoDb();
+          markDirty(false);
+          saveLocal();
+          cloudStatus('云端已连接', 'ok');
+          setStatus('云端已连接 · 数据在 GitHub 私密 Gist', true);
+        }
       } else {
         db = loadLocal();
+        if (remote) mergeDb(db, remote);
         cloudStatus('云端是空的，正在上传本机数据…', 'wait');
         return gistWrite(JSON.stringify(db)).then(function () {
+          hadLocalDirty = false;
+          markDirty(false);
           cloudStatus('云端已连接（已上传本机数据）', 'ok');
           setStatus('云端已连接 · 数据在 GitHub 私密 Gist', true);
+          mirrorToLocalServer();
         });
       }
+      mirrorToLocalServer();
     }).catch(function (e) {
       db = loadLocal();
       cloudStatus('连接失败：' + e.message, 'bad');
@@ -4109,6 +4289,24 @@ footer .mini{font-size:11.5px;padding:6px 12px}
       start();
       startCloudLoop();
     });
+  }
+
+  // 云端同步完顺手在本机服务里也存一份（data.json + 备份/），
+  // 这样云端和本地互为备份。本地服务没开就静默忽略。
+  function mirrorToLocalServer() {
+    if (!cloudOn() || !isLocalPage() || !db) return;
+    resolveBase().then(function (b) {
+      return fetch((b || '') + '/api/db', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ patch: db, replace: true }),
+        cache: 'no-store'
+      });
+    }).then(function (r) {
+      return r && r.ok ? r.json() : null;
+    }).then(function (j) {
+      if (j && j.rev) adoptRev(j.rev);
+    }).catch(function () { /* 本地服务未启动时静默忽略 */ });
   }
 
   /* ---------- 发布成网页（GitHub Pages），电脑关机也能打开 ---------- */
@@ -4411,14 +4609,17 @@ footer .mini{font-size:11.5px;padding:6px 12px}
       sport: local.sport || {},
       books: local.books || [],
       readLog: local.readLog || [],
-      life: local.life || {}
+      movies: local.movies || [],
+      life: local.life || {},
+      tomb: local.tomb || {},
+      revive: local.revive || {}
     };
     api('/api/db', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ patch: patch, merge: true })
     }).then(function (r) {
-      dirty = false;
+      markDirty(false);
       if (r && r.rev) adoptRev(r.rev);
       setStatus('已重新连接，本地记录已补写', true);
       toast('已重新连接，数据已写入 data.json');
@@ -4447,7 +4648,10 @@ footer .mini{font-size:11.5px;padding:6px 12px}
 
   /* ---- 跨天 ---- */
   setInterval(function () {
-    if (keyOf(new Date()) !== TODAY) location.reload();
+    if (keyOf(new Date()) !== TODAY) {
+      if (dirty) saveLocal();
+      location.reload();
+    }
     stampHeader();
   }, 30000);
 
