@@ -264,9 +264,9 @@ h2{margin:0;font-size:16px;font-weight:680;letter-spacing:-.012em;transition:col
 /* 横向卧姿演示（如骨盆前倾矫正）：完整 3:2 宽幅展示 */
 .sp-demo.wide{flex-direction:column;align-items:stretch;gap:10px}
 .sp-demo.wide .demo-photo{width:100%;max-width:340px;height:auto;aspect-ratio:3/2;margin:0 auto}
-#spSeg,#spSegResist,#spSegPower{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-#spSeg::-webkit-scrollbar,#spSegResist::-webkit-scrollbar,#spSegPower::-webkit-scrollbar{display:none}
-#spSeg .seg-btn,#spSegResist .seg-btn,#spSegPower .seg-btn{flex:0 0 auto;padding:7px 11px}
+#spSeg,#spSegResist,#spSegPower,#spSegPosture{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+#spSeg::-webkit-scrollbar,#spSegResist::-webkit-scrollbar,#spSegPower::-webkit-scrollbar,#spSegPosture::-webkit-scrollbar{display:none}
+#spSeg .seg-btn,#spSegResist .seg-btn,#spSegPower .seg-btn,#spSegPosture .seg-btn{flex:0 0 auto;padding:7px 11px}
 .sp-cat{font-size:11.5px;font-weight:650;color:var(--muted);margin:12px 2px 6px}
 .sp-cat:first-child{margin-top:0}
 #lifeDuePanel{--c:var(--c-life)}
@@ -646,6 +646,9 @@ footer .mini{font-size:11.5px;padding:6px 12px}
         <button class="seg-btn" data-type="swim">游泳</button>
         <button class="seg-btn" data-type="preStretch">运动前拉伸</button>
         <button class="seg-btn" data-type="postStretch">运动后拉伸</button>
+      </div>
+      <div class="sp-cat">体态 · 矫正</div>
+      <div class="seg" id="spSegPosture">
         <button class="seg-btn" data-type="pelvicTilt">骨盆前倾矫正</button>
       </div>
       <div class="sp-cat">体能 · 进阶</div>
@@ -1975,7 +1978,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     var est = $('#spEst');
     if (est) est.textContent = estText(TODAY);
 
-    document.querySelectorAll('#spSeg .seg-btn, #spSegResist .seg-btn, #spSegPower .seg-btn').forEach(function (b) {
+    document.querySelectorAll('#spSeg .seg-btn, #spSegResist .seg-btn, #spSegPower .seg-btn, #spSegPosture .seg-btn').forEach(function (b) {
       b.classList.toggle('active', b.dataset.type === t);
     });
 
@@ -3649,7 +3652,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
   });
 
   /* ---- 运动 ---- */
-  ['#spSeg', '#spSegResist', '#spSegPower'].forEach(function (sel) {
+  ['#spSeg', '#spSegResist', '#spSegPower', '#spSegPosture'].forEach(function (sel) {
     var box = $(sel);
     if (!box) return;
     box.addEventListener('click', function (e) {
