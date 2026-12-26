@@ -233,8 +233,26 @@ h2{margin:0;font-size:16px;font-weight:680;letter-spacing:-.012em;transition:col
 .quick button.ghost{color:var(--muted);font-weight:600;background:transparent}
 .sp-demo{display:flex;align-items:center;gap:14px;margin-bottom:12px;padding:10px 12px;border-radius:14px;
   background:var(--card-2);border:1px solid var(--line)}
-.sp-demo .demo-photo{position:relative;width:132px;height:176px;flex:0 0 auto;border-radius:12px;overflow:hidden;background:var(--card)}
-.sp-demo .demo-photo img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;display:block}
+.sp-demo .demo-photo{position:relative;width:148px;height:198px;flex:0 0 auto;border-radius:13px;overflow:hidden;background:var(--card);border:1px solid var(--line);box-shadow:0 4px 14px -6px rgba(35,28,18,.18)}
+.sp-demo .demo-photo img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;display:block;transition:opacity .18s ease}
+.sp-demo .demo-photo img.fade{opacity:.35}
+.sp-demo .dem-badge{position:absolute;top:7px;right:7px;z-index:3;padding:2px 8px;border-radius:999px;
+  background:rgba(28,24,18,.68);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);
+  color:#fff;font-size:12px;font-weight:750;font-variant-numeric:tabular-nums;line-height:1.45;
+  box-shadow:0 2px 8px rgba(0,0,0,.22);pointer-events:none;opacity:0;transform:translateY(-2px);transition:.18s}
+.sp-demo.following .dem-badge{opacity:1;transform:none}
+.sp-demo .dem-badge.warn{background:rgba(232,96,52,.92);animation:badgepulse .55s ease-in-out infinite alternate}
+@keyframes badgepulse{from{transform:scale(1)}to{transform:scale(1.12)}}
+.sp-demo .dem-prog-wrap{position:absolute;left:0;right:0;bottom:0;height:4px;z-index:3;
+  background:rgba(0,0,0,.18);opacity:0;transition:opacity .18s;pointer-events:none}
+.sp-demo.following .dem-prog-wrap{opacity:1}
+.sp-demo .dem-prog{height:100%;width:0%;background:linear-gradient(90deg,var(--grad-a),var(--grad-b));
+  transition:width .95s linear}
+.sp-demo .demo-follow .fl-snd{font:inherit;font-size:10.5px;font-weight:650;line-height:1.6;
+  padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:transparent;
+  color:var(--muted);cursor:pointer;white-space:nowrap;transition:.16s}
+.sp-demo .demo-follow .fl-snd:hover{border-color:var(--c-sport);color:var(--c-sport)}
+.sp-demo .demo-follow .fl-snd.on{color:var(--ink);border-color:rgba(240,138,60,.45);background:rgba(240,138,60,.08)}
 .sp-demo .cap{font-size:11.5px;line-height:1.7;color:var(--muted);min-width:0}
 .sp-demo .cap b{display:block;font-size:13.5px;color:var(--ink);font-weight:700;margin-bottom:3px}
 /* 演示图改为内嵌 WebP 动图，直接循环播放，不再用两帧交替 */
@@ -549,7 +567,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
   .toast{font-size:12.5px;max-width:92vw}
   /* 拉伸演示：窄屏缩小示范图，跟练行允许换行 */
   .sp-demo{gap:10px;padding:9px 10px;align-items:flex-start}
-  .sp-demo .demo-photo{width:104px;height:139px}
+  .sp-demo .demo-photo{width:114px;height:152px}
   .sp-demo .cap{font-size:11px;line-height:1.65}
   .sp-demo .demo-follow{gap:5px;margin-top:5px}
   .sp-demo .demo-follow .fl-start,.sp-demo .demo-follow .fl-btn{font-size:10px;padding:3px 8px}
@@ -1137,6 +1155,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
   }
 
   function startTimer(id) {
+    unlockAudio();
     var t = taskById(id), tm = getTimer(id);
     if (tm.left <= 0) {
       // 运动计时器的「重新开始」也要扣掉今天已记组数折算掉的时间，
@@ -1159,6 +1178,8 @@ footer .mini{font-size:11.5px;padding:6px 12px}
         d.done[id] = true;
         scheduleSave('days', TODAY);
         renderToday();
+        sfxComplete();
+        speak(t.title + '完成');
         toast('⏱️ ' + t.title + ' 完成，打卡成功！');
         return;
       }
@@ -1658,6 +1679,107 @@ footer .mini{font-size:11.5px;padding:6px 12px}
   var demoShown = '', demoStep = 0, demoTimer = 0;
   // 一键跟练：followOn 表示正在跟练，followLeft 是当前动作剩余秒数
   var followOn = false, followPaused = false, followLeft = 0, followTimer = 0, followHalf = false;
+
+  /* ---------- 倒计时音效 / 中文语音播报（零外部依赖） ---------- */
+  var SOUND_KEY = 'daily-routine.sound';
+  var SOUND_MODES = ['voice', 'beep', 'mute'];
+  var SOUND_LABELS = { voice: '🔊 语音', beep: '🔔 提示音', mute: '🔇 静音' };
+  var soundMode = (function () {
+    try {
+      var v = localStorage.getItem(SOUND_KEY);
+      if (SOUND_MODES.indexOf(v) >= 0) return v;
+    } catch (e) {}
+    return 'voice';
+  })();
+  var audioCtx = null;
+
+  function unlockAudio() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(function () {});
+    } catch (e) {}
+  }
+  function playTone(freq, durMs, delayMs, vol, type) {
+    if (soundMode === 'mute') return;
+    try {
+      unlockAudio();
+      if (!audioCtx) return;
+      var now = audioCtx.currentTime + (delayMs || 0) / 1000;
+      var osc = audioCtx.createOscillator();
+      var gain = audioCtx.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      var peak = vol == null ? 0.14 : vol;
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(peak, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + Math.max(40, durMs) / 1000);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + Math.max(50, durMs + 20) / 1000);
+    } catch (e) {}
+  }
+  function sfxStart() {
+    playTone(523.25, 130, 0, 0.12, 'triangle');
+    playTone(783.99, 190, 110, 0.14, 'triangle');
+  }
+  function sfxTick(n) {
+    var f = n === 1 ? 880 : (n === 2 ? 784 : 740);
+    playTone(f, 85, 0, 0.11, 'sine');
+  }
+  function sfxHalf() {
+    playTone(659.25, 130, 0, 0.12, 'sine');
+    playTone(880, 180, 120, 0.13, 'sine');
+  }
+  function sfxNext() {
+    playTone(783.99, 130, 0, 0.12, 'triangle');
+    playTone(1046.5, 220, 110, 0.14, 'triangle');
+  }
+  function sfxComplete() {
+    playTone(523.25, 200, 0, 0.12, 'triangle');
+    playTone(659.25, 200, 120, 0.12, 'triangle');
+    playTone(783.99, 220, 240, 0.13, 'triangle');
+    playTone(1046.5, 420, 360, 0.15, 'triangle');
+  }
+  function cancelSpeak() {
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+  }
+  function speak(text) {
+    if (soundMode !== 'voice' || !text) return;
+    try {
+      if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
+      window.speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = 'zh-CN';
+      u.rate = 1.1;
+      u.volume = 0.95;
+      var voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+      var pick = null;
+      for (var i = 0; i < voices.length; i++) {
+        if (/^zh[-_]CN$/i.test(voices[i].lang || '')) { pick = voices[i]; break; }
+        if (!pick && /^zh/i.test(voices[i].lang || '')) pick = voices[i];
+      }
+      if (pick) u.voice = pick;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+  function cycleSoundMode() {
+    unlockAudio();
+    var idx = (SOUND_MODES.indexOf(soundMode) + 1) % SOUND_MODES.length;
+    soundMode = SOUND_MODES[idx];
+    try { localStorage.setItem(SOUND_KEY, soundMode); } catch (e) {}
+    if (soundMode === 'mute') cancelSpeak();
+    else playTone(660, 90, 0, 0.1, 'sine');
+    paintFollow();
+    toast('已切换：' + SOUND_LABELS[soundMode]);
+  }
+  function fmtBadgeSec(n) {
+    n = Math.max(0, Math.round(Number(n) || 0));
+    var m = Math.floor(n / 60), r = n % 60;
+    return m + ':' + (r < 10 ? '0' : '') + r;
+  }
   function demoData(t) {
     return SPORT_DEMO[t] || (t === 'stretch' ? SPORT_DEMO.postStretch : null);
   }
@@ -1679,6 +1801,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
   }
   // 安全清理跟练（不记时长）：切项目、离开运动视图、重绘面板时调用
   function followCancel() {
+    cancelSpeak();
     if (!followOn) { followStopTimer(); return; }
     followOn = false; followPaused = false; followHalf = false; followLeft = 0;
     followStopTimer();
@@ -1696,28 +1819,50 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     var total = demoTotalSec(d);
     var s = d.steps[demoStep] || d.steps[0];
     var sec = Math.max(1, Number(s.sec) || 0);
+    var sndBtn = '<button type="button" class="fl-snd' + (soundMode === 'mute' ? '' : ' on') +
+      '" data-follow="sound" title="切换倒计时声音模式">' + SOUND_LABELS[soundMode] + '</button>';
+    var badge = $('#demBadge');
+    var prog = $('#demProg');
     if (!followOn) {
+      if (badge) { badge.textContent = ''; badge.classList.remove('warn'); }
+      if (prog) prog.style.width = '0%';
       var setsHint = d.setsPerDay
         ? ' · 每天 ' + d.setsPerDay + ' 组（今日 ' + Math.floor(sportTotal(demoShown, TODAY) / Math.max(1, total)) + '/' + d.setsPerDay + ' 组）'
         : '';
       wrap.innerHTML =
         '<button type="button" class="fl-start" data-follow="start">▶ 跟练一整轮（' + fmtSec(total) + '）</button>' +
+        sndBtn +
         '<span class="fl-hint">当前 ' + (demoStep + 1) + '/' + d.steps.length + ' · ' + fmtSec(sec) + setsHint + '</span>';
       return;
+    }
+    if (badge) {
+      badge.textContent = fmtBadgeSec(followLeft);
+      badge.classList.toggle('warn', !followPaused && followLeft <= 3 && followLeft > 0);
+    }
+    if (prog) {
+      var pct = Math.max(0, Math.min(100, Math.round((sec - followLeft) / sec * 100)));
+      prog.style.width = pct + '%';
     }
     wrap.innerHTML =
       '<span class="fl-stat">' + (followPaused ? '⏸ 已暂停' : '⏱ 正在跟练') +
         ' ' + (demoStep + 1) + '/' + d.steps.length + ' · 剩余 ' + followLeft + ' 秒</span>' +
       '<button type="button" class="fl-btn" data-follow="' + (followPaused ? 'resume' : 'pause') + '">' +
         (followPaused ? '继续' : '暂停') + '</button>' +
-      '<button type="button" class="fl-btn" data-follow="stop">结束</button>';
+      '<button type="button" class="fl-btn" data-follow="stop">结束</button>' +
+      sndBtn;
   }
   function paintDemoStep() {
     var d = demoData(demoShown);
     if (!d || !d.steps) return;
     var s = d.steps[demoStep] || d.steps[0];
     var img = $('#demImg');
-    if (img) img.src = s.a;
+    if (img && img.getAttribute('src') !== s.a) {
+      img.classList.add('fade');
+      img.src = s.a;
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () { img.classList.remove('fade'); });
+      });
+    }
     var tip = $('#demTip');
     if (tip) tip.innerHTML = '<span class="demo-no">' + (demoStep + 1) + '/' + d.steps.length + '</span><b>' + esc(s.name) + '</b><br>' + esc(s.tip);
     var bs = document.querySelectorAll('#demSteps button');
@@ -1752,16 +1897,29 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     var sec = Math.max(1, Number(s.sec) || 0);
     followLeft -= 1;
     // 35 秒以上、需要左右换边的动作，过半时提醒一次
+    var hitHalf = false;
     if (!followHalf && sec >= 35 && followLeft <= Math.floor(sec / 2)) {
       followHalf = true;
+      hitHalf = true;
+      sfxHalf();
+      speak('换另一侧');
       toast('↔️ 换另一侧继续');
     }
-    if (followLeft > 0) { paintFollow(); return; }
+    if (followLeft > 0) {
+      if (!hitHalf && followLeft >= 1 && followLeft <= 3) {
+        sfxTick(followLeft);
+        speak(String(followLeft));
+      }
+      paintFollow();
+      return;
+    }
     if (demoStep < d.steps.length - 1) {
       demoStep += 1;
       followLeft = Math.max(1, Number(d.steps[demoStep].sec) || 0);
       followHalf = false;
       paintDemoStep();
+      sfxNext();
+      speak('下一个，' + d.steps[demoStep].name);
       toast('下一个：' + d.steps[demoStep].name);
       return;
     }
@@ -1776,10 +1934,13 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     demoStep = 0;
     if (total) addSet(t, total);
     paintDemoStep();
+    sfxComplete();
+    speak('跟练完成');
     toast('🎉 ' + sportName(t) + '跟练完成，已自动记入 ' + total + ' 秒');
     setDemoTimer();
   }
   function followStart() {
+    unlockAudio();
     var d = demoData(demoShown);
     if (!d || !d.steps || !d.steps.length) return;
     if (demoTimer) { clearTimeout(demoTimer); demoTimer = 0; }
@@ -1788,16 +1949,20 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     followLeft = Math.max(1, Number(d.steps[0].sec) || 0);
     paintDemoStep();
     followStartTimer();
+    sfxStart();
+    speak('开始，' + d.steps[0].name);
     toast('开始跟练：' + d.steps[0].name);
   }
   function followPause() {
     if (!followOn || followPaused) return;
     followPaused = true;
     followStopTimer();
+    cancelSpeak();
     paintFollow();
   }
   function followResume() {
     if (!followOn || !followPaused) return;
+    unlockAudio();
     followPaused = false;
     paintFollow();
     followStartTimer();
@@ -1806,6 +1971,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     if (!followOn) return;
     followOn = false; followPaused = false; followHalf = false; followLeft = 0;
     followStopTimer();
+    cancelSpeak();
     paintDemoStep();
     toast('已结束跟练，未记入时长');
     setDemoTimer();
@@ -1814,6 +1980,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
   function demoLeave() {
     followOn = false; followPaused = false; followHalf = false; followLeft = 0;
     followStopTimer();
+    cancelSpeak();
     if (demoTimer) { clearTimeout(demoTimer); demoTimer = 0; }
     var box = $('#spDemo');
     if (box) { box.classList.remove('following'); box.classList.remove('wide'); box.innerHTML = ''; }
@@ -1832,11 +1999,16 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     box.classList.toggle('wide', !!(d && d.wide));
     if (!d) { box.innerHTML = ''; return; }
     if (d.steps && d.steps.length) {
+      d.steps.forEach(function (stItem) {
+        if (stItem && stItem.a) { var pre = new Image(); pre.src = stItem.a; }
+      });
       var stIdx = (typeof initStep === 'number' && initStep >= 0 && initStep < d.steps.length) ? initStep : 0;
       demoStep = stIdx;
       box.innerHTML =
         '<div class="demo-photo">' +
           '<img id="demImg" alt="" src="' + d.steps[stIdx].a + '">' +
+          '<span class="dem-badge" id="demBadge"></span>' +
+          '<div class="dem-prog-wrap"><div class="dem-prog" id="demProg"></div></div>' +
         '</div>' +
         '<div class="cap"><b>' + esc(sportName(t)) + ' · ' + d.steps.length + ' 个动作</b>' +
           '<div class="demo-steps" id="demSteps">' + d.steps.map(function (s, i) {
@@ -1874,6 +2046,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
         else if (act === 'pause') followPause();
         else if (act === 'resume') followResume();
         else if (act === 'stop') followQuit();
+        else if (act === 'sound') cycleSoundMode();
       });
       return;
     }
