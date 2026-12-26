@@ -264,9 +264,9 @@ h2{margin:0;font-size:16px;font-weight:680;letter-spacing:-.012em;transition:col
 /* 横向卧姿演示（如骨盆前倾矫正）：完整 3:2 宽幅展示 */
 .sp-demo.wide{flex-direction:column;align-items:stretch;gap:10px}
 .sp-demo.wide .demo-photo{width:100%;max-width:340px;height:auto;aspect-ratio:3/2;margin:0 auto}
-#spSeg,#spSegResist,#spSegPower,#spSegPosture{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-#spSeg::-webkit-scrollbar,#spSegResist::-webkit-scrollbar,#spSegPower::-webkit-scrollbar,#spSegPosture::-webkit-scrollbar{display:none}
-#spSeg .seg-btn,#spSegResist .seg-btn,#spSegPower .seg-btn,#spSegPosture .seg-btn{flex:0 0 auto;padding:7px 11px}
+#spSeg,#spSegResist,#spSegStretch,#spSegPower,#spSegPosture{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+#spSeg::-webkit-scrollbar,#spSegResist::-webkit-scrollbar,#spSegStretch::-webkit-scrollbar,#spSegPower::-webkit-scrollbar,#spSegPosture::-webkit-scrollbar{display:none}
+#spSeg .seg-btn,#spSegResist .seg-btn,#spSegStretch .seg-btn,#spSegPower .seg-btn,#spSegPosture .seg-btn{flex:0 0 auto;padding:7px 11px}
 .sp-cat{font-size:11.5px;font-weight:650;color:var(--muted);margin:12px 2px 6px}
 .sp-cat:first-child{margin-top:0}
 #lifeDuePanel{--c:var(--c-life)}
@@ -636,17 +636,23 @@ footer .mini{font-size:11.5px;padding:6px 12px}
         <button class="seg-btn" data-type="plank">平板支撑</button>
         <button class="seg-btn" data-type="squat">徒手深蹲</button>
       </div>
+      <div class="sp-cat">热身 · 拉伸</div>
+      <div class="seg" id="spSegStretch">
+        <button class="seg-btn" data-type="preStretch">运动前拉伸</button>
+        <button class="seg-btn" data-type="postStretch">运动后拉伸</button>
+      </div>
       <div class="sp-cat">其他</div>
       <div class="seg" id="spSeg">
         <button class="seg-btn" data-type="wallstand">靠墙站立</button>
         <button class="seg-btn" data-type="run">户外跑步</button>
         <button class="seg-btn" data-type="swim">游泳</button>
-        <button class="seg-btn" data-type="preStretch">运动前拉伸</button>
-        <button class="seg-btn" data-type="postStretch">运动后拉伸</button>
       </div>
-      <div class="sp-cat">体态 · 矫正</div>
+      <div class="sp-cat">体态 · 矫正（骨盆前倾）</div>
       <div class="seg" id="spSegPosture">
-        <button class="seg-btn" data-type="pelvicTilt">骨盆前倾矫正</button>
+        <button class="seg-btn" data-type="pelvicTilt" data-step="0">环抱双膝</button>
+        <button class="seg-btn" data-type="pelvicTilt" data-step="1">卧束角式</button>
+        <button class="seg-btn" data-type="pelvicTilt" data-step="2">臀桥</button>
+        <button class="seg-btn" data-type="pelvicTilt" data-step="3">卧英雄式</button>
       </div>
       <div class="sp-cat">体能 · 进阶</div>
       <div class="seg" id="spSegPower">
@@ -1606,33 +1612,33 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     preStretch: { steps: [
       { name: '绕腕扩胸开合', sec: 30,
         tip: '十指交叉正反绕腕 10 秒，再屈肘向后动态扩胸夹背 20 秒；激活手腕与肩胸，防俯卧撑顶腕',
-        a: './assets/pre-stretch-1.svg' },
+        a: './assets/pre-stretch-1.webp' },
       { name: '手臂大回环', sec: 30,
         tip: '双臂贴耳向上、向后划大圈，前后各 15 秒；充分活动肩袖与肩胛，防俯卧撑和引体弹响',
-        a: './assets/pre-stretch-2.svg' },
+        a: './assets/pre-stretch-2.webp' },
       { name: '弓步转体开髋', sec: 30,
         tip: '大步向前成弓步，同侧手向上转体展开胸口，左右交替；一次动态打开髋屈肌、臀部与胸椎',
-        a: './assets/pre-stretch-3.svg' },
+        a: './assets/pre-stretch-3.webp' },
       { name: '交替抱膝提踵', sec: 30,
         tip: '原地交替提膝轻抱向胸口，落下时顺势垫脚提踵；激活臀髋膝踝、温和升心率且静音不震楼',
-        a: './assets/pre-stretch-4.svg' }
+        a: './assets/pre-stretch-4.webp' }
     ] },
     postStretch: { steps: [
       { name: '扶墙胸肩拉伸', sec: 35,
         tip: '小臂或手掌扶墙（肘略低于肩），身体缓慢转向对侧停住，拉开俯卧撑练紧的胸肌与肩前侧，左右各 17 秒',
-        a: './assets/post-stretch-1.svg' },
+        a: './assets/post-stretch-1.webp' },
       { name: '过顶背阔三头拉伸', sec: 35,
         tip: '一手屈肘摸上背，另一手轻拉手肘并微向对侧侧倾，放松肱三头肌、背阔肌与侧肋，左右各 17 秒',
-        a: './assets/post-stretch-2.svg' },
+        a: './assets/post-stretch-2.webp' },
       { name: '扶墙大腿前侧拉伸', sec: 40,
         tip: '单手扶墙，另一手抓同侧脚踝拉向臀部，双膝靠拢、收腹别塌腰，深度放松深蹲后的股四头肌，左右各 20 秒',
-        a: './assets/post-stretch-3.svg' },
+        a: './assets/post-stretch-3.webp' },
       { name: '4 字臀部深层拉伸', sec: 35,
         tip: '扶墙或坐椅上，一脚踝架在对侧膝上呈「4」字，挺直腰背屈髋往后坐，拉开深蹲臀桥练酸的臀肌，左右各 17 秒',
-        a: './assets/post-stretch-4.svg' },
+        a: './assets/post-stretch-4.webp' },
       { name: '推墙小腿后链拉伸', sec: 35,
         tip: '双手推墙成前后弓步，后腿伸直脚跟踩死地面拉小腿；换边前重心后移勾前脚尖拉大腿后侧，左右各 17 秒',
-        a: './assets/post-stretch-5.svg' }
+        a: './assets/post-stretch-5.webp' }
     ] },
     pelvicTilt: { wide: true, setsPerDay: 3, steps: [
       { name: '环抱双膝', sec: 30,
@@ -1720,6 +1726,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
       bs[i].classList.toggle('done', followOn && i < demoStep);
     }
     paintFollow();
+    syncSportSegActive();
   }
   function setDemoTimer() {
     if (demoTimer) { clearTimeout(demoTimer); demoTimer = 0; }
@@ -1813,7 +1820,7 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     demoShown = '';
     demoStep = 0;
   }
-  function renderSportDemo(t) {
+  function renderSportDemo(t, initStep) {
     var box = $('#spDemo');
     if (!box) return;
     if (demoShown === t && box.innerHTML) return;
@@ -1825,10 +1832,11 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     box.classList.toggle('wide', !!(d && d.wide));
     if (!d) { box.innerHTML = ''; return; }
     if (d.steps && d.steps.length) {
-      demoStep = 0;
+      var stIdx = (typeof initStep === 'number' && initStep >= 0 && initStep < d.steps.length) ? initStep : 0;
+      demoStep = stIdx;
       box.innerHTML =
         '<div class="demo-photo">' +
-          '<img id="demImg" alt="" src="' + d.steps[0].a + '">' +
+          '<img id="demImg" alt="" src="' + d.steps[stIdx].a + '">' +
         '</div>' +
         '<div class="cap"><b>' + esc(sportName(t)) + ' · ' + d.steps.length + ' 个动作</b>' +
           '<div class="demo-steps" id="demSteps">' + d.steps.map(function (s, i) {
@@ -1874,7 +1882,17 @@ footer .mini{font-size:11.5px;padding:6px 12px}
       '<div class="cap"><b>' + esc(sportName(t)) + ' · ' + (d.a ? '演示' : '要领') + '</b>' + esc(d.tip) + '</div>';
   }
 
-  function renderSport() {
+  function syncSportSegActive() {
+    document.querySelectorAll('#spSeg .seg-btn, #spSegResist .seg-btn, #spSegStretch .seg-btn, #spSegPower .seg-btn, #spSegPosture .seg-btn').forEach(function (b) {
+      if (b.dataset.step != null) {
+        b.classList.toggle('active', b.dataset.type === sportType && Number(b.dataset.step) === demoStep);
+      } else {
+        b.classList.toggle('active', b.dataset.type === sportType);
+      }
+    });
+  }
+
+  function renderSport(initStep) {
     var t = sportType;
     var kindS = sportKind(t);
     var goal = db.sport.goal[t] || kindS.goal;
@@ -1896,16 +1914,13 @@ footer .mini{font-size:11.5px;padding:6px 12px}
     var est = $('#spEst');
     if (est) est.textContent = estText(TODAY);
 
-    document.querySelectorAll('#spSeg .seg-btn, #spSegResist .seg-btn, #spSegPower .seg-btn, #spSegPosture .seg-btn').forEach(function (b) {
-      b.classList.toggle('active', b.dataset.type === t);
-    });
-
     // 快捷按钮跟着项目走（秒 / 分钟 / 个）
     var qk = $('#spQuick');
     if (qk) qk.innerHTML = kindS.quick.map(function (n) {
       return '<button data-add="' + n + '">+' + n + '</button>';
     }).join('') + '<button class="ghost" data-add="undo">撤销</button>';
-    renderSportDemo(t);
+    renderSportDemo(t, initStep);
+    syncSportSegActive();
 
     var dates = sportEntries(t).filter(function (e) { return e && e.sets && e.sets.length; })
       .map(function (e) { return e.d; }).sort().reverse().slice(0, 14);
@@ -3570,14 +3585,32 @@ footer .mini{font-size:11.5px;padding:6px 12px}
   });
 
   /* ---- 运动 ---- */
-  ['#spSeg', '#spSegResist', '#spSegPower', '#spSegPosture'].forEach(function (sel) {
+  ['#spSeg', '#spSegResist', '#spSegStretch', '#spSegPower', '#spSegPosture'].forEach(function (sel) {
     var box = $(sel);
     if (!box) return;
     box.addEventListener('click', function (e) {
       var b = e.target.closest('[data-type]');
       if (!b) return;
-      sportType = b.dataset.type;
-      renderSport();
+      var targetType = b.dataset.type;
+      var hasStep = b.dataset.step != null;
+      var targetStep = hasStep ? (Number(b.dataset.step) || 0) : null;
+      if (hasStep && sportType === targetType && demoShown === targetType) {
+        demoStep = targetStep;
+        if (followOn) {
+          var dd = demoData(demoShown);
+          followPaused = false;
+          followHalf = false;
+          followLeft = Math.max(1, Number(dd.steps[demoStep].sec) || 0);
+          paintDemoStep();
+          followStartTimer();
+        } else {
+          paintDemoStep();
+          setDemoTimer();
+        }
+        return;
+      }
+      sportType = targetType;
+      renderSport(targetStep);
     });
   });
   $('#spQuick').addEventListener('click', function (e) {
